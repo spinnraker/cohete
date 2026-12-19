@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "items": [
+    { "id": "seed-pants-gray", "name": "Gray Wildfang Empower trousers", "category": "pants", "color": "gray", "tags": ["tailored"], "formality": 2, "warmth": 1, "status": "owned" },
+    { "id": "seed-pants-navy", "name": "Navy Wildfang Empower trousers", "category": "pants", "color": "navy", "tags": ["tailored"], "formality": 2, "warmth": 1, "status": "owned" },
+    { "id": "seed-shirt-white", "name": "Banana Republic tailored shirt, white", "category": "shirt", "color": "white", "tags": ["button-down"], "formality": 2, "warmth": 0, "status": "owned" },
+    { "id": "seed-shirt-pink", "name": "Banana Republic tailored shirt, pink", "category": "shirt", "color": "pink", "tags": ["button-down"], "formality": 2, "warmth": 0, "status": "owned" },
+    { "id": "seed-blazer-navy", "name": "LOFT navy blazer, single-breasted, gold buttons", "category": "blazer", "color": "navy", "tags": ["single-breasted"], "formality": 3, "warmth": 1, "status": "owned" },
+    { "id": "seed-vest-black-quilted", "name": "Black quilted vest", "category": "vest", "color": "black", "tags": ["quilted-vest"], "formality": 1, "warmth": 2, "status": "owned" },
+    { "id": "seed-vest-gray-tailored", "name": "Gray Wildfang tailored vest", "category": "vest", "color": "gray", "tags": ["tailored-vest"], "formality": 3, "warmth": 1, "status": "owned" },
+    { "id": "seed-shirt-winchester", "name": "Light blue Winchester shirt (white collar)", "category": "shirt", "color": "light-blue", "tags": ["winchester"], "formality": 3, "warmth": 0, "status": "wishlist" },
+    { "id": "seed-sweater-olive", "name": "Olive merino or cotton-cashmere crewneck", "category": "sweater", "color": "olive", "tags": ["fine-knit"], "formality": 2, "warmth": 2, "status": "wishlist" },
+    { "id": "seed-pants-indigo-jeans", "name": "Dark indigo straight jeans", "category": "pants", "color": "indigo", "tags": ["jeans"], "formality": 1, "warmth": 1, "status": "wishlist" },
+    { "id": "seed-pants-camel", "name": "Camel or brown trousers", "category": "pants", "color": "camel", "tags": ["tailored"], "formality": 2, "warmth": 1, "status": "wishlist" },
+    { "id": "seed-vest-olive-quilted", "name": "Olive quilted vest", "category": "vest", "color": "olive", "tags": ["quilted-vest"], "formality": 1, "warmth": 2, "status": "wishlist" },
+    { "id": "seed-shoes-winny", "name": "Vionic Winny sneaker, cream/cognac/black", "category": "shoes", "color": "cream", "tags": ["sneaker"], "formality": 2, "warmth": 0, "status": "wishlist" },
+    { "id": "seed-belt-cognac", "name": "Cognac leather belt, brass buckle", "category": "belt", "color": "cognac", "tags": [], "formality": 2, "warmth": 0, "status": "wishlist" },
+    { "id": "seed-socks-charcoal", "name": "Charcoal merino socks", "category": "socks", "color": "charcoal", "tags": ["merino"], "formality": 2, "warmth": 1, "status": "wishlist" },
+    { "id": "seed-socks-navy", "name": "Navy merino socks", "category": "socks", "color": "navy", "tags": ["merino"], "formality": 2, "warmth": 1, "status": "wishlist" }
+  ],
+  "rules": [
+    {
+      "id": "R1", "type": "hard", "kind": "clash", "enabled": true,
+      "a": { "category": ["blazer", "vest", "sweater"] },
+      "b": { "category": "pants" },
+      "sameColor": true,
+      "except": { "a": { "tag": "tailored-vest" }, "b": { "tag": "tailored" } },
+      "text": "A blazer, vest or sweater never shares the pants’ color, unless it’s a tailored vest with matching tailored pants.",
+      "why": "Two near-identical navies look like a mistake."
+    },
+    {
+      "id": "R2", "type": "hard", "kind": "clash", "enabled": true,
+      "a": { "category": ["blazer", "vest", "sweater"], "color": "black" },
+      "b": { "category": "pants", "color": "navy" },
+      "text": "No black layer with navy pants.",
+      "why": "Black and navy clash."
+    },
+    {
+      "id": "R3", "type": "hard", "kind": "clash", "enabled": true,
+      "a": { "category": ["blazer", "vest", "sweater"], "color": "black" },
+      "b": { "color": "olive" },
+      "text": "No black layer with anything olive.",
+      "why": "The colors fight."
+    },
+    {
+      "id": "R4", "type": "hard", "kind": "clash", "enabled": true,
+      "a": { "category": "blazer" },
+      "b": { "category": "vest" },
+      "text": "Never a blazer and a vest together.",
+      "why": "The vest replaces the blazer."
+    },
+    {
+      "id": "R5", "type": "hard", "kind": "clash", "enabled": true,
+      "a": { "category": "shirt", "color": "light-blue" },
+      "b": { "category": "pants", "color": "navy" },
+      "text": "No light-blue shirt with navy pants.",
+      "why": "Reads monotone."
+    },
+    {
+      "id": "R6", "type": "hard", "kind": "never", "enabled": true,
+      "item": { "category": "socks", "color": "black" },
+      "text": "Never black socks.",
+      "why": "Harsh next to cream sneakers."
+    },
+    {
+      "id": "R7", "type": "hard", "kind": "accessory", "enabled": true,
+      "slot": "socks",
+      "byPantsColor": { "gray": "charcoal", "navy": "navy", "indigo": "navy", "camel": "brown", "brown": "brown" },
+      "default": "charcoal",
+      "text": "Socks match the pants: gray → charcoal, navy or indigo → navy, camel or brown → brown, anything else → charcoal.",
+      "why": "Lengthens the leg."
+    },
+    {
+      "id": "R8", "type": "hard", "kind": "accessory", "enabled": true,
+      "slot": "belt",
+      "prefer": ["cognac"],
+      "text": "The belt is cognac whenever you own one.",
+      "why": "Matches the sneaker trim."
+    },
+    {
+      "id": "R9", "type": "hard", "kind": "layering", "enabled": true,
+      "when": { "category": "sweater" },
+      "needs": { "category": "shirt" },
+      "note": "Sweater over the shirt, collar tucked inside the neckline.",
+      "text": "A sweater goes over a collared shirt, collar inside the neckline.",
+      "why": "Layering instruction shown on the card."
+    },
+    {
+      "id": "S1", "type": "soft", "weight": 3, "enabled": true,
+      "all": [
+        { "category": "pants", "color": "gray" },
+        { "category": "shirt", "any": [{ "color": ["white", "pink"] }, { "tag": "winchester" }] }
+      ],
+      "text": "Gray pants with a white, pink or Winchester shirt.",
+      "why": "Gray trousers and a crisp shirt: the core outfit."
+    },
+    {
+      "id": "S2", "type": "soft", "weight": 2, "enabled": true,
+      "all": [
+        { "category": "pants", "color": "navy" },
+        { "category": "shirt", "color": "pink" }
+      ],
+      "text": "Navy pants with a pink shirt.",
+      "why": "Pink and navy is a strong pairing."
+    },
+    {
+      "id": "S3", "type": "soft", "weight": 2, "enabled": true,
+      "all": [
+        { "category": "vest", "tag": "tailored-vest" },
+        { "category": "pants", "tag": "tailored" }
+      ],
+      "sameColor": true,
+      "text": "Tailored vest with matching tailored pants.",
+      "why": "Matching waistcoat and trousers: the Beckham look."
+    },
+    {
+      "id": "S4", "type": "soft", "weight": 3, "enabled": true,
+      "flags": { "meetingDay": true },
+      "each": { "formality": 3 },
+      "text": "Meeting day: favor dressy pieces (formality 3).",
+      "why": "Dressed up for the meeting."
+    },
+    {
+      "id": "S5", "type": "soft", "weight": -2, "enabled": true,
+      "flags": { "meetingDay": true },
+      "each": { "tag": "quilted-vest" },
+      "text": "Meeting day: avoid quilted vests.",
+      "why": "A quilted vest is too casual for a meeting."
+    },
+    {
+      "id": "S6", "type": "soft", "weight": 2, "enabled": true,
+      "flags": { "lunchWalk": true },
+      "below": 55,
+      "all": [{ "category": "vest" }],
+      "text": "Lunch walk below 55°F: a vest instead of a blazer.",
+      "why": "A vest keeps your core warm and your arms free for the lunch walk."
+    },
+    {
+      "id": "S7", "type": "soft", "weight": 1, "enabled": true,
+      "recency": { "category": "shirt", "max": 7 },
+      "text": "Per day since the shirt was last worn (up to 7).",
+      "why": "Rotation: this shirt hasn’t been out in {days} days.",
+      "whyNew": "Rotation: this shirt hasn’t been worn yet."
+    },
+    {
+      "id": "S8", "type": "soft", "weight": -5, "enabled": true,
+      "each": { "wornYesterday": true, "notCategory": ["pants", "belt", "shoes"] },
+      "text": "Anything worn yesterday, except pants, belt and shoes.",
+      "why": "Avoids repeating yesterday."
+    }
+  ],
+  "bands": [
+    {
+      "name": "Warm", "min": 75, "warmth": 0, "outerwear": "none", "noShowSocks": true,
+      "note": "Roll the sleeves twice.",
+      "layers": [[]]
+    },
+    {
+      "name": "Mild", "min": 60, "warmth": 0, "outerwear": "none",
+      "layers": [[], [{ "category": "blazer" }], [{ "category": "vest", "tag": "tailored-vest" }]]
+    },
+    {
+      "name": "Cool", "min": 45, "warmth": 1, "outerwear": "optional",
+      "layers": [[{ "category": "blazer" }], [{ "category": "vest" }], [{ "category": "sweater" }]]
+    },
+    {
+      "name": "Cold", "min": 32, "warmth": 3, "outerwear": "required",
+      "layers": [[{ "category": "sweater" }], [{ "category": "vest", "tag": "quilted-vest" }], [{ "category": "sweater" }, { "category": "blazer" }]]
+    },
+    {
+      "name": "Freezing", "min": null, "warmth": 4, "outerwear": "warmest",
+      "layers": [[{ "category": "sweater" }, { "category": "blazer" }], [{ "category": "sweater" }, { "category": "vest", "tag": "quilted-vest" }]]
+    }
+  ]
+}

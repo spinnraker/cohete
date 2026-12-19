@@ -1,0 +1,10 @@
+{
+  "name": "cohete",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Picks today's work outfit from the pants you're wearing and the weather.",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test test/*.test.js"
+  }
+}

@@ -1,0 +1,315 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const E = require('../engine.js');
+const seed = require('../seed.json');
+
+const TODAY = '2026-12-21';
+const SNEAKER = { id: 'sneaker', name: 'Everyday sneakers', category: 'shoes', color: 'white', tags: ['sneaker'], formality: 2, warmth: 0, status: 'owned' };
+
+// The seed closet plus a generic owned sneaker, with optional seed items flipped to owned.
+function closet(own = [], extra = []) {
+  return seed.items
+    .map((i) => (own.includes(i.id) ? Object.assign({}, i, { status: 'owned' }) : Object.assign({}, i)))
+    .concat(SNEAKER, extra);
+}
+
+function pick(pantsId, feelsLike, opts = {}) {
+  const items = opts.items || closet(opts.own, opts.extra);
+  const pants = items.find((i) => i.id === pantsId);
+  return E.pickOutfits(
+    pants,
+    { feelsLike, rainChance: opts.rain || 0, date: TODAY },
+    opts.flags || {},
+    items,
+    opts.rules || seed.rules,
+    opts.wornLog || [],
+    { bands: seed.bands }
+  );
+}
+
+const ids = (o) => o.pieces.map((p) => p.id);
+const layerIds = (o) => o.layers.map((l) => l.id);
+const GRAY = 'seed-pants-gray';
+const NAVY = 'seed-pants-navy';
+
+test('1. gray pants at 50°F: white or pink shirt, blazer or gray tailored vest, never both', () => {
+  const r = pick(GRAY, 50);
+  for (const o of [r.best, r.alternate]) {
+    assert.ok(['seed-shirt-white', 'seed-shirt-pink'].includes(o.shirt.id));
+    assert.equal(o.layers.length, 1);
+    assert.ok(['seed-blazer-navy', 'seed-vest-gray-tailored'].includes(o.layers[0].id));
+  }
+  for (const o of r.all) {
+    assert.ok(!(layerIds(o).includes('seed-blazer-navy') && o.layers.some((l) => l.category === 'vest')));
+  }
+});
+
+test('2. navy pants at 50°F: no navy blazer or black vest; best is gray vest with pink shirt', () => {
+  const r = pick(NAVY, 50);
+  for (const o of r.all) {
+    assert.ok(!ids(o).includes('seed-blazer-navy'), 'R1');
+    assert.ok(!ids(o).includes('seed-vest-black-quilted'), 'R2');
+  }
+  assert.equal(r.best.shirt.id, 'seed-shirt-pink');
+  assert.deepEqual(layerIds(r.best), ['seed-vest-gray-tailored']);
+});
+
+test('3. navy pants at 80°F: no layer, no outerwear, pink shirt', () => {
+  const r = pick(NAVY, 80);
+  assert.equal(r.band.name, 'Warm');
+  assert.deepEqual(r.best.layers, []);
+  assert.equal(r.best.outerwear, null);
+  assert.equal(r.best.shirt.id, 'seed-shirt-pink');
+  assert.ok(r.best.notes.some((n) => /sleeves/i.test(n)));
+});
+
+test('4. gray pants, 65°F, meeting day, Winchester owned: Winchester with blazer or tailored vest', () => {
+  const r = pick(GRAY, 65, { own: ['seed-shirt-winchester'], flags: { meetingDay: true } });
+  assert.equal(r.best.shirt.id, 'seed-shirt-winchester');
+  assert.equal(r.best.layers.length, 1);
+  assert.ok(['seed-blazer-navy', 'seed-vest-gray-tailored'].includes(r.best.layers[0].id));
+});
+
+test('5. navy pants never get the Winchester shirt, in any weather', () => {
+  for (const f of [90, 70, 50, 40, 20]) {
+    const r = pick(NAVY, f, { own: ['seed-shirt-winchester'] });
+    for (const o of r.all) assert.notEqual(o.shirt && o.shirt.id, 'seed-shirt-winchester', `${f}°F`);
+  }
+});
+
+test('6. gray tailored vest with gray tailored pants is a matching set, with the S3 bonus', () => {
+  const r = pick(GRAY, 50);
+  const set = r.all.find((o) => layerIds(o).includes('seed-vest-gray-tailored'));
+  assert.ok(set, 'allowed despite R1');
+  assert.ok(set.fired.some((f) => f.id === 'S3'));
+  // The same vest with navy pants gets no bonus.
+  const navy = pick(NAVY, 50).all.find((o) => layerIds(o).includes('seed-vest-gray-tailored'));
+  assert.ok(!navy.fired.some((f) => f.id === 'S3'));
+});
+
+test('7. olive sweater, navy pants, 40°F, no coat: sweater over shirt, under-dressed, add a coat', () => {
+  const r = pick(NAVY, 40, { own: ['seed-sweater-olive'] });
+  assert.deepEqual(layerIds(r.best), ['seed-sweater-olive']);
+  assert.ok(r.best.shirt, 'sweater goes over a collared shirt');
+  assert.ok(r.best.notes.some((n) => /collar/i.test(n)), 'layering note');
+  assert.ok(r.best.underdressed);
+  assert.ok(r.best.notes.some((n) => /under-dressed/i.test(n)));
+  assert.ok(r.best.missing.includes('Add a coat'));
+  for (const o of r.all) assert.ok(!ids(o).includes('seed-vest-black-quilted'));
+});
+
+test('8. black socks are never chosen', () => {
+  const black = { id: 'socks-black', name: 'Black socks', category: 'socks', color: 'black', tags: [], formality: 2, warmth: 1, status: 'owned' };
+  for (const p of [GRAY, NAVY]) {
+    for (const f of [80, 50, 20]) {
+      const r = pick(p, f, { extra: [black] });
+      for (const o of r.all) assert.ok(!o.socks || o.socks.id !== 'socks-black');
+    }
+  }
+});
+
+test('9. shirt worn yesterday is skipped', () => {
+  const yesterday = E.addDays(TODAY, -1);
+  let r = pick(GRAY, 50, { wornLog: [{ date: yesterday, itemIds: ['seed-shirt-white', GRAY] }] });
+  assert.equal(r.best.shirt.id, 'seed-shirt-pink');
+  r = pick(GRAY, 50, { wornLog: [{ date: yesterday, itemIds: ['seed-shirt-pink', GRAY] }] });
+  assert.equal(r.best.shirt.id, 'seed-shirt-white');
+});
+
+test('10. socks match the pants', () => {
+  const own = ['seed-socks-charcoal', 'seed-socks-navy'];
+  assert.equal(pick(GRAY, 50, { own }).best.socks.id, 'seed-socks-charcoal');
+  assert.equal(pick(NAVY, 50, { own }).best.socks.id, 'seed-socks-navy');
+  // Without matching socks the card names the missing piece.
+  assert.ok(pick(NAVY, 50).best.missing.includes('Add navy socks for navy pants'));
+});
+
+test('11. a new item added through the UI works with no code change', () => {
+  const camel = { id: 'new-camel', name: 'Camel trousers', category: 'pants', color: 'camel', tags: ['tailored'], formality: 2, warmth: 1, status: 'owned' };
+  const brownSocks = { id: 'new-socks', name: 'Brown socks', category: 'socks', color: 'brown', tags: ['merino'], formality: 2, warmth: 1, status: 'owned' };
+  const r = pick('new-camel', 50, { extra: [camel, brownSocks] });
+  assert.ok(r.best.shirt);
+  assert.equal(r.best.layers.length, 1);
+  assert.equal(r.best.socks.id, 'new-socks', 'R7 maps camel to brown');
+});
+
+test('12. offline with a 3-hour-old cached forecast still generates', () => {
+  const fetchedAt = Date.parse('2026-12-21T06:00:00');
+  const hourly = { time: [], apparent_temperature: [], precipitation_probability: [] };
+  for (let h = 0; h < 24; h++) {
+    hourly.time.push(`${TODAY}T${String(h).padStart(2, '0')}:00`);
+    hourly.apparent_temperature.push(h === 8 ? 48 : h === 3 ? 30 : 58); // 3 AM is outside the window
+    hourly.precipitation_probability.push(h === 12 ? 60 : 10);
+  }
+  const cache = { fetchedAt, hourly };
+  const state = E.cacheState(cache, fetchedAt + 3 * 3600000);
+  assert.equal(state.usable, true);
+  assert.equal(state.fresh, false);
+  const w = E.summarize(cache.hourly, TODAY);
+  assert.deepEqual(w, { date: TODAY, feelsLike: 48, rainChance: 60 });
+  const items = closet();
+  const r = E.pickOutfits(items.find((i) => i.id === GRAY), w, {}, items, seed.rules, [], { bands: seed.bands });
+  assert.ok(r.best.shirt);
+  assert.ok(r.best.notes.some((n) => /umbrella/i.test(n)));
+});
+
+// ---------- beyond the acceptance table ----------
+
+test('belt is cognac when owned', () => {
+  const brownBelt = { id: 'belt-brown', name: 'Brown belt', category: 'belt', color: 'brown', tags: [], formality: 2, warmth: 0, status: 'owned' };
+  assert.equal(pick(GRAY, 50, { extra: [brownBelt] }).best.belt.id, 'belt-brown');
+  assert.equal(pick(GRAY, 50, { extra: [brownBelt], own: ['seed-belt-cognac'] }).best.belt.id, 'seed-belt-cognac');
+  assert.ok(pick(GRAY, 50).best.missing.includes('Add a cognac belt'));
+});
+
+test('wishlist items are never used', () => {
+  for (const f of [80, 65, 50, 40, 20]) {
+    for (const p of [GRAY, NAVY]) {
+      for (const o of pick(p, f).all) assert.ok(o.pieces.every((i) => i.status === 'owned'));
+    }
+  }
+});
+
+test('cold weather with a coat requires it and reaches the warmth minimum', () => {
+  const coat = { id: 'coat', name: 'Camel wool coat', category: 'outerwear', color: 'camel', tags: ['coat'], formality: 2, warmth: 3, status: 'owned' };
+  const r = pick(GRAY, 38, { extra: [coat], own: ['seed-sweater-olive'] });
+  assert.equal(r.best.outerwear.id, 'coat');
+  assert.ok(!r.best.underdressed);
+  assert.ok(r.best.warmth >= 3);
+});
+
+test('freezing needs two layers', () => {
+  const coat = { id: 'coat', name: 'Wool coat', category: 'outerwear', color: 'camel', tags: ['coat'], formality: 2, warmth: 3, status: 'owned' };
+  const r = pick(GRAY, 20, { extra: [coat], own: ['seed-sweater-olive'] });
+  assert.equal(r.band.name, 'Freezing');
+  assert.deepEqual(layerIds(r.best).sort(), ['seed-blazer-navy', 'seed-sweater-olive']);
+});
+
+test('meeting day avoids the quilted vest', () => {
+  const r = pick(GRAY, 50, { flags: { meetingDay: true } });
+  assert.ok(!layerIds(r.best).includes('seed-vest-black-quilted'));
+});
+
+test('lunch walk below 55°F prefers a vest; off, the vest bonus is gone', () => {
+  const on = pick(NAVY, 50, { flags: { lunchWalk: true } });
+  assert.ok(on.best.fired.some((f) => f.id === 'S6'));
+  const off = pick(NAVY, 50, { flags: { lunchWalk: false } });
+  assert.ok(!off.best.fired.some((f) => f.id === 'S6'));
+});
+
+test('alternate differs in shirt or layer', () => {
+  for (const f of [80, 65, 50]) {
+    const r = pick(GRAY, f);
+    assert.ok(r.alternate);
+    assert.ok(r.alternate.shirt.id !== r.best.shirt.id || layerIds(r.alternate).join() !== layerIds(r.best).join());
+  }
+});
+
+test('results are stable', () => {
+  const a = pick(GRAY, 50);
+  const b = pick(GRAY, 50);
+  assert.deepEqual(ids(a.best), ids(b.best));
+  assert.deepEqual(a.all.map(ids), b.all.map(ids));
+});
+
+test('why lines come from rules that fired, at most two', () => {
+  const r = pick(NAVY, 50);
+  assert.ok(r.best.why.length >= 1 && r.best.why.length <= 2);
+  assert.ok(r.best.why.some((w) => /pink and navy/i.test(w)));
+});
+
+test('turning a rule off changes results; a user clash removes combinations', () => {
+  const rules = seed.rules.map((r) => (r.id === 'R2' ? Object.assign({}, r, { enabled: false }) : r));
+  assert.ok(pick(NAVY, 50, { rules }).all.some((o) => layerIds(o).includes('seed-vest-black-quilted')));
+  const clash = { id: 'U1', type: 'hard', kind: 'clash', enabled: true, a: { color: 'pink' }, b: { color: 'gray' }, text: 'Never pink with gray' };
+  const r = pick(GRAY, 50, { rules: seed.rules.concat(clash) });
+  for (const o of r.all) assert.notEqual(o.shirt.id, 'seed-shirt-pink');
+});
+
+test('soft weights are editable data', () => {
+  const rules = seed.rules.map((r) => (r.id === 'S2' ? Object.assign({}, r, { weight: -10 }) : r));
+  assert.equal(pick(NAVY, 80, { rules }).best.shirt.id, 'seed-shirt-white');
+});
+
+test('swap one piece keeps the rest of the outfit', () => {
+  const r = pick(GRAY, 50);
+  const swaps = E.swapOptions(r, r.best, 'shirt');
+  assert.ok(swaps.length >= 1);
+  for (const o of swaps) {
+    assert.notEqual(o.shirt.id, r.best.shirt.id);
+    assert.deepEqual(layerIds(o), layerIds(r.best));
+  }
+  const layerSwaps = E.swapOptions(r, r.best, 'layers');
+  assert.ok(layerSwaps.every((o) => o.shirt.id === r.best.shirt.id));
+});
+
+test('no shirt that works: partial outfit names the missing piece', () => {
+  const items = closet(['seed-shirt-winchester']).map((i) =>
+    i.category === 'shirt' && i.id !== 'seed-shirt-winchester' ? Object.assign({}, i, { status: 'wishlist' }) : i);
+  const r = pick(NAVY, 65, { items });
+  assert.equal(r.best.shirt, null);
+  assert.ok(r.best.missing.includes('Add a shirt that works with navy pants'));
+});
+
+test('no layer owned in the cold: names it', () => {
+  const items = closet().map((i) => (E.LAYERS.includes(i.category) ? Object.assign({}, i, { status: 'wishlist' }) : i));
+  const r = pick(GRAY, 50, { items });
+  assert.ok(r.best.missing.includes('Add a layer: a sweater, vest or blazer'));
+  assert.ok(r.best.underdressed);
+});
+
+test('warm days allow no-show socks', () => {
+  const noShow = { id: 'noshow', name: 'No-show socks', category: 'socks', color: 'cream', tags: ['no-show'], formality: 1, warmth: 0, status: 'owned' };
+  assert.equal(pick(GRAY, 80, { extra: [noShow] }).best.socks.id, 'noshow');
+  assert.equal(pick(GRAY, 50, { extra: [noShow] }).best.socks, null);
+  assert.deepEqual(pick(GRAY, 80).best.missing.filter((m) => /socks/.test(m)), []);
+});
+
+test('weather bands are data and editable', () => {
+  const bands = seed.bands.map((b) => (b.name === 'Mild' ? Object.assign({}, b, { min: 50 }) : b));
+  const items = closet();
+  const r = E.pickOutfits(items.find((i) => i.id === GRAY), { feelsLike: 52, rainChance: 0, date: TODAY }, {}, items, seed.rules, [], { bands });
+  assert.equal(r.band.name, 'Mild');
+});
+
+test('closet preview: works with and never with', () => {
+  const items = closet();
+  const blazer = items.find((i) => i.id === 'seed-blazer-navy');
+  const c = E.compatibility(blazer, items, seed.rules);
+  assert.deepEqual(c.worksWith.map((i) => i.id), [GRAY]);
+  assert.ok(c.neverWith.some((i) => i.id === NAVY));
+  assert.ok(c.neverWith.some((i) => i.id === 'seed-vest-gray-tailored'));
+  const socks = Object.assign({}, items.find((i) => i.id === 'seed-socks-navy'), { status: 'owned' });
+  assert.deepEqual(E.compatibility(socks, items, seed.rules).worksWith.map((i) => i.id), [NAVY]);
+  const black = { id: 'b', name: 'Black socks', category: 'socks', color: 'black', tags: [], status: 'owned' };
+  assert.ok(E.compatibility(black, items, seed.rules).never);
+});
+
+test('worn log drives wear count and last worn', () => {
+  const items = E.applyWornLog(closet(), [
+    { date: '2026-12-01', itemIds: [GRAY, 'seed-shirt-white'] },
+    { date: '2026-12-03', itemIds: [GRAY] },
+  ]);
+  const gray = items.find((i) => i.id === GRAY);
+  assert.equal(gray.wearCount, 2);
+  assert.equal(gray.lastWorn, '2026-12-03');
+  assert.equal(items.find((i) => i.id === 'seed-shirt-pink').wearCount, 0);
+});
+
+test('normalize keeps good data and drops what it cannot read', () => {
+  const { closet: c, dropped } = E.normalize({
+    items: seed.items.concat({ name: 'Bad', category: 'hat', color: 'gray' }),
+    rules: seed.rules,
+    bands: seed.bands,
+    wornLog: [{ date: 'nope', itemIds: [] }],
+  });
+  assert.equal(c.items.length, seed.items.length);
+  assert.equal(c.rules.length, seed.rules.length);
+  assert.equal(c.bands.length, seed.bands.length);
+  assert.equal(dropped, 2);
+});
+
+test('°F and °C', () => {
+  assert.equal(E.toC(50), 10);
+  assert.equal(E.toF(10), 50);
+});
