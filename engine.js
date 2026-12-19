@@ -250,14 +250,32 @@
     return out;
   }
 
-  // Every layer combination of up to two pieces: the fallback when the band's patterns find none.
+  // Every layer combination of up to two pieces from different categories:
+  // the fallback when the band's patterns find none.
   function anyLayers(layerItems) {
     const out = [[]];
     layerItems.forEach((a, i) => {
       out.push([a]);
-      layerItems.slice(i + 1).forEach((b) => out.push([a, b]));
+      layerItems.slice(i + 1).forEach((b) => { if (b.category !== a.category) out.push([a, b]); });
     });
     return out;
+  }
+
+  // An outfit holds at most one piece per category: never two vests or two sweaters.
+  function oneEach(items) {
+    const seen = new Set();
+    return items.every((i) => !seen.has(i.category) && seen.add(i.category));
+  }
+
+  // The piece every one of the band's layer patterns is missing, e.g. "sweater" when
+  // the band wants a sweater plus a blazer or vest and the closet has no sweater.
+  function neededLayer(patterns, layerItems, ctx) {
+    const lacking = patterns.map((pattern) => pattern.filter((m) => !layerItems.some((it) => matches(it, m, ctx))));
+    if (!lacking.length || lacking.some((l) => !l.length)) return null;
+    const label = (m) => (m.tag && !Array.isArray(m.tag) ? String(m.tag) : String(list(m.category)[0] || 'layer')).replace(/-/g, ' ');
+    const first = lacking[0].map(label);
+    const common = first.find((name) => lacking.every((l) => l.some((m) => label(m) === name)));
+    return common || null;
   }
 
   function warmthOf(layers, outer) {
@@ -342,7 +360,7 @@
       const out = [];
       shirts.forEach((shirt) => layerSets.forEach((layers) => outers.forEach((outer) => shoes.forEach((shoe) => {
         const items = [pants, shirt].concat(layers, [outer, shoe]).filter(Boolean);
-        if (broken(items, hard, ctx)) return;
+        if (!oneEach(items) || broken(items, hard, ctx)) return;
         out.push({ pants, shirt, layers: wearOrder(layers), outerwear: outer, shoes: shoe, items, warmth: warmthOf(layers, outer) });
       }))));
       return out;
@@ -364,11 +382,12 @@
     if (!found) {
       // Nothing meets the band. Prefer the band's own layer patterns; fall back to any layers.
       let pool = build(bandLayers, coats.concat(null));
+      const need = neededLayer(band.layers || [[]], layerItems, ctx);
       if (!pool.length && layerItems.length && (band.warmth || 0) > 0) {
         pool = build(anyLayers(layerItems), coats.concat(null));
-        if (pool.length) missing.push(`Add a layer that works with ${plainColor(pants.color)} pants`);
+        if (pool.length) missing.push(need ? `Add a ${need}` : `Add a layer that works with ${plainColor(pants.color)} pants`);
       }
-      if (!pool.length && (band.warmth || 0) > 0 && !layerItems.length) missing.push('Add a layer: a sweater, vest or blazer');
+      if (!pool.length && (band.warmth || 0) > 0 && !layerItems.length) missing.push(need ? `Add a ${need}` : 'Add a layer: a sweater, vest or blazer');
       if (!pool.length) pool = build([[]], noCoat);
       candidates = pool;
     }

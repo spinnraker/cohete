@@ -258,6 +258,27 @@ test('no layer owned in the cold: names it', () => {
   assert.ok(r.best.underdressed);
 });
 
+test('below freezing with no sweater: never two vests, and it asks for a sweater', () => {
+  for (const f of [30, 20, 5]) {
+    const r = pick(GRAY, f);
+    assert.equal(r.band.name, 'Freezing');
+    for (const o of r.all) {
+      const cats = o.pieces.map((p) => p.category);
+      assert.equal(new Set(cats).size, cats.length, `${f}°F: ${o.pieces.map((p) => p.name).join(', ')}`);
+    }
+    assert.ok(r.best.missing.includes('Add a sweater'), r.best.missing.join('; '));
+    assert.ok(r.best.missing.includes('Add a coat'));
+    assert.ok(r.best.underdressed);
+  }
+});
+
+test('a user-added second vest is never worn with the first', () => {
+  const extra = [{ id: 'v2', name: 'Navy quilted vest', category: 'vest', color: 'cream', tags: ['quilted-vest'], formality: 1, warmth: 2, status: 'owned' }];
+  for (const f of [65, 50, 40, 20]) {
+    for (const o of pick(GRAY, f, { extra }).all) assert.ok(o.layers.filter((l) => l.category === 'vest').length <= 1);
+  }
+});
+
 test('warm days allow no-show socks', () => {
   const noShow = { id: 'noshow', name: 'No-show socks', category: 'socks', color: 'cream', tags: ['no-show'], formality: 1, warmth: 0, status: 'owned' };
   assert.equal(pick(GRAY, 80, { extra: [noShow] }).best.socks.id, 'noshow');
