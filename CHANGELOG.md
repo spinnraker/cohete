@@ -1,0 +1,10 @@
+# Changelog
+
+Your version is at the bottom of Settings.
+
+| Version | Date | What changed |
+|---|---|---|
+| **1.3.0** | Dec 19, 2026 | Updates: when a new version is ready, a banner offers to reload into it. The app checks each time you open it, and Settings shows your version and has Check for updates. |
+| 1.2.0 | Dec 19, 2026 | Plan the night before: Today switches between today and the next workday, and opens on the next workday in the evening and on weekends. A plan shows in the morning, and is flagged if the forecast changed. The calendar reminder is now in the evening, Sunday to Thursday. |
+| 1.1.0 | Dec 19, 2026 | Never two vests (or two of anything) in one outfit. Below freezing without a sweater, the card asks for a sweater. |
+| 1.0.0 | Dec 19, 2026 | First version: outfit from your pants and the weather, closet with photos and wishlist, editable rules and weather bands, export and import. |

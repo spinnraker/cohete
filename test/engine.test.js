@@ -342,3 +342,14 @@ test('planning the night before: today’s outfit counts as yesterday', () => {
     [{ date: '2026-12-24', itemIds: ['seed-shirt-pink', GRAY] }], { bands: seed.bands });
   assert.equal(r.best.shirt.id, 'seed-shirt-white');
 });
+
+test('the version agrees everywhere it appears', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+  assert.match(E.VERSION, /^\d+\.\d+\.\d+$/);
+  assert.match(E.RELEASED, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, E.VERSION, 'package.json');
+  assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes(`const CACHE = 'cohete-${E.VERSION}'`), 'sw.js CACHE');
+  assert.ok(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').includes(`**${E.VERSION}**`), 'CHANGELOG.md');
+});

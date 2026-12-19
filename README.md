@@ -33,7 +33,11 @@ On first launch it asks three questions: add the sneakers you wear now, whether 
 - **Weather** comes from [Open-Meteo](https://open-meteo.com/): no key, free for non-commercial use, CC BY 4.0, and the attribution link is shown under the weather. The engine uses the lowest hourly feels-like temperature from 7 AM to 1 PM and the highest rain chance in that window. It fetches 4 days, enough to plan Monday from Friday. Forecasts are cached for an hour. Offline, it uses the last forecast with a “Weather from [time]” label, or a temperature you set by hand.
 - **Planning ahead.** A plan is a worn-log entry dated for that day. When planning, today’s outfit counts as “yesterday”, so it isn’t repeated. Wear counts only include days that have happened. If the forecast or closet changes overnight and the plan no longer passes the rules, the card says so and offers a fresh pick.
 - **Storage:** the closet, rules, bands and worn log are in `localStorage` (`cohete:v1`). Photos are shrunk to small JPEGs and kept in IndexedDB. Saved and imported data is validated on load. Anything unreadable is set aside under `cohete:v1:unreadable:*` instead of being overwritten. Wear counts and last-worn dates are derived from the worn log.
-- `sw.js` caches the app for offline use. Bump `CACHE` when you ship changes.
+- `sw.js` caches the app for offline use and fetches new files in the background. When a new version takes over, a banner offers **Reload**. The app checks whenever it comes back to the front, and Settings has **Check for updates**.
+
+## Releasing
+
+Bump the version in four places: `VERSION` and `RELEASED` in `engine.js`, `version` in `package.json`, `CACHE` in `sw.js`, and a new row in `CHANGELOG.md`. `npm test` fails if they disagree. The new cache name is what makes phones download the new files.
 
 ## Differences from the spec
 

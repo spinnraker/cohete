@@ -815,6 +815,12 @@
         <button class="row-btn" data-action="setup"><b>First-launch questions</b><span>Ask again</span></button>
         <button class="row-btn" data-action="reset"><b>Start over</b><span>Back to the seed closet</span></button>
       </div>
+
+      <div class="section-label">App</div>
+      <div class="list">
+        <div class="row-btn" style="cursor:default"><b>Version</b><span>${esc(E.VERSION)} · ${esc(new Date(`${E.RELEASED}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))}</span></div>
+        <button class="row-btn" data-action="check-update"><b>Check for updates</b><span>${updateReady ? 'Ready to install' : ''}</span></button>
+      </div>
       <p class="hint foot">Everything stays on this device. The only network call is the weather.</p>`;
   }
 
@@ -1266,6 +1272,12 @@
         renderSheet();
         break;
       }
+      case 'apply-update':
+        applyUpdate();
+        break;
+      case 'check-update':
+        checkForUpdate();
+        break;
       case 'setup-done':
         finishSetup();
         break;
@@ -1323,8 +1335,49 @@
   window.addEventListener('online', () => fetchWeather(false));
   setInterval(checkDay, 60000);
 
+  // ---------- updates ----------
+  //
+  // The service worker serves the cached app, then fetches new files in the
+  // background. When a new version takes over, show a banner to reload into it
+  // (never on the very first install, and never by itself while you're editing).
+
+  let swReg = null;
+  let updateReady = false;
+  const banner = document.createElement('div');
+  banner.className = 'update';
+  banner.hidden = true;
+  banner.setAttribute('role', 'status');
+  document.body.appendChild(banner);
+
+  function showUpdate() {
+    updateReady = true;
+    banner.innerHTML = '<span>A new version of Cohete is ready</span><button data-action="apply-update">Reload</button>';
+    banner.hidden = false;
+    if (view === 'settings' && !sheet) render();
+  }
+
+  function applyUpdate() {
+    if (sheet && sheet.type === 'form' && !confirm('Reload now? The item you’re editing won’t be saved.')) return;
+    location.reload();
+  }
+
+  function checkForUpdate() {
+    if (updateReady) { applyUpdate(); return; }
+    if (!swReg) { toast(`You have ${E.VERSION}`); return; }
+    swReg.update().then(() => {
+      if (swReg.installing || swReg.waiting) toast('Downloading the update…');
+      else toast(`Up to date · ${E.VERSION}`);
+    }).catch(() => toast('Can’t check while offline'));
+  }
+
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdate(); });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      swReg = reg;
+      // Look for a new version whenever the app comes back to the front.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
   }
 
   // ---------- start ----------

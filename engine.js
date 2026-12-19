@@ -43,6 +43,12 @@
     belt: { formality: 2, warmth: 0, tags: ['leather'] },
     socks: { formality: 2, warmth: 1, tags: ['merino', 'no-show'] },
   };
+  // Bump on every release, together with package.json, the CACHE name in sw.js
+  // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
+  // what makes phones download the new files.
+  const VERSION = '1.3.0';
+  const RELEASED = '2026-12-19';
+
   const RECENCY_MAX = 7;
   const RAIN_THRESHOLD = 50;
 
@@ -563,6 +569,8 @@
   }
 
   return {
+    VERSION,
+    RELEASED,
     CATEGORIES,
     COLORS,
     LAYERS,
