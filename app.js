@@ -38,6 +38,8 @@
   let shown = 'best'; // 'best' | 'alternate' | key of a swapped outfit
   let weatherStatus = 'idle'; // idle | loading | error
   let lastToday = today();
+  let targetMode = null; // 'today' | 'next': which day the Today tab is dressing for
+  let pantsChoice = {}; // date → pants picked in this session
 
   // ---------- storage ----------
 
@@ -60,7 +62,8 @@
   function pickKnown(p) {
     const out = {};
     if (p.settings && typeof p.settings === 'object') out.settings = Object.assign(defaults().settings, p.settings);
-    if (p.day && typeof p.day === 'object') out.day = p.day;
+    if (p.days && typeof p.days === 'object') out.days = p.days;
+    if (out.settings && out.settings.reminder === '07:00') out.settings.reminder = '20:00'; // morning default → evening
     if (typeof p.lastPants === 'string') out.lastPants = p.lastPants;
     if (typeof p.setupDone === 'boolean') out.setupDone = p.setupDone;
     if (p.weather && typeof p.weather.fetchedAt === 'number') out.weather = p.weather;
@@ -71,8 +74,8 @@
   function defaults() {
     return {
       items: [], rules: [], bands: [], wornLog: [],
-      settings: { unit: 'F', location: null, rainThreshold: 50, reminder: '07:00' },
-      day: { date: today(), meetingDay: false, lunchWalk: true },
+      settings: { unit: 'F', location: null, rainThreshold: 50, reminder: '20:00' },
+      days: {},
       lastPants: null,
       setupDone: false,
       weather: null,
@@ -220,15 +223,36 @@
 
   // ---------- day and weather ----------
 
-  function dayFlags() {
-    if (!state.day || state.day.date !== today()) {
-      state.day = { date: today(), meetingDay: false, lunchWalk: true };
-    }
-    return state.day;
+  function weekdayOf(key) { return new Date(`${key}T12:00:00`).getDay(); }
+
+  function nextWorkday(key) {
+    let d = E.addDays(key, 1);
+    while (weekdayOf(d) === 0 || weekdayOf(d) === 6) d = E.addDays(d, 1);
+    return d;
   }
 
-  function weatherNow() {
-    const t = today();
+  // Evenings and weekends plan the next workday; mornings dress for today.
+  function defaultMode() {
+    const wd = new Date().getDay();
+    return wd === 0 || wd === 6 || new Date().getHours() >= 14 ? 'next' : 'today';
+  }
+
+  function targetDate() {
+    if (!targetMode) targetMode = defaultMode();
+    return targetMode === 'today' ? today() : nextWorkday(today());
+  }
+
+  function dayName(key) { return new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' }); }
+
+  function dayFlags(date) {
+    if (!state.days) state.days = {};
+    Object.keys(state.days).forEach((k) => { if (k < today()) delete state.days[k]; });
+    if (!state.days[date]) state.days[date] = { meetingDay: false, lunchWalk: true };
+    return state.days[date];
+  }
+
+  function weatherNow(date) {
+    const t = date || today();
     const w = state.weather;
     const summary = w && E.summarize(w.hourly, t);
     if (summary) {
@@ -243,11 +267,12 @@
     if (!loc) return;
     const w = state.weather;
     const sameSpot = w && w.lat === loc.lat && w.lon === loc.lon;
-    if (!force && sameSpot && E.cacheState(w, Date.now()).fresh && E.summarize(w.hourly, today())) return;
+    const covered = w && E.summarize(w.hourly, today()) && E.summarize(w.hourly, nextWorkday(today()));
+    if (!force && sameSpot && E.cacheState(w, Date.now()).fresh && covered) return;
     weatherStatus = 'loading';
     if (view === 'today' && !sheet) render();
     const url = `${FORECAST}?latitude=${loc.lat}&longitude=${loc.lon}` +
-      '&hourly=apparent_temperature,precipitation_probability&temperature_unit=fahrenheit&timezone=auto&forecast_days=2';
+      '&hourly=apparent_temperature,precipitation_probability&temperature_unit=fahrenheit&timezone=auto&forecast_days=4';
     fetch(url)
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then((data) => {
@@ -296,52 +321,87 @@
 
   // ---------- outfits ----------
 
-  function currentPants() {
+  function planFor(date) { return state.wornLog.find((e) => e.date === date); }
+
+  function currentPants(date) {
     const pants = owned('pants');
-    return pants.find((p) => p.id === state.lastPants) || pants[0] || null;
+    const plan = planFor(date);
+    const planned = plan && pants.find((p) => plan.itemIds.includes(p.id));
+    return pants.find((p) => p.id === pantsChoice[date]) || planned ||
+      pants.find((p) => p.id === state.lastPants) || pants[0] || null;
   }
 
   function outfitKey(o) { return o.pieces.map((p) => p.id).join('|'); }
 
-  // Today's picks ignore today's own log entry, so logging an outfit doesn't change the pick.
-  function compute(pants) {
-    const t = today();
-    const log = state.wornLog.filter((e) => e.date < t);
+  // Picks for a day ignore that day's own log entry (and anything after), so
+  // setting an outfit doesn't change the pick, and today's outfit counts as
+  // "yesterday" when planning tomorrow.
+  function compute(pants, date) {
+    const log = state.wornLog.filter((e) => e.date < date);
     const items = E.applyWornLog(state.items, log);
     const p = items.find((i) => i.id === pants.id);
-    const w = weatherNow();
-    return E.pickOutfits(p, w, dayFlags(), items, state.rules, log, {
-      bands: state.bands, rainThreshold: state.settings.rainThreshold, today: t,
+    const w = weatherNow(date);
+    return E.pickOutfits(p, w, dayFlags(date), items, state.rules, log, {
+      bands: state.bands, rainThreshold: state.settings.rainThreshold, today: date,
     });
   }
 
-  function shownOutfit(result) {
-    const logged = wornToday();
-    if (shown === 'best' && logged) {
-      // Once today is logged, keep showing what was actually worn.
-      const o = result.all.find((x) => outfitKey(x) === logged.itemIds.join('|'));
-      if (o) return { o, label: 'Today’s outfit' };
+  function dayLabel(date) { return date === today() ? 'Today’s outfit' : `${dayName(date)}’s outfit`; }
+
+  // The outfit card shows, in order: the plan set for that day, an alternate or
+  // swapped pick, or the best pick.
+  function shownOutfit(result, date, pants) {
+    const plan = planFor(date);
+    if (shown === 'best' && plan && plan.itemIds.includes(pants.id)) {
+      const o = result.all.find((x) => outfitKey(x) === plan.itemIds.join('|'));
+      if (o) return { o, label: dayLabel(date), planned: true };
+      return { o: outdatedPlan(plan, date), label: dayLabel(date), planned: true, outdated: true };
     }
     if (shown === 'alternate' && result.alternate) return { o: result.alternate, label: 'Alternate' };
     if (shown !== 'best' && shown !== 'alternate') {
       const o = result.all.find((x) => outfitKey(x) === shown);
       if (o) return { o, label: 'Your pick' };
     }
-    return { o: result.best, label: 'Today’s outfit' };
+    return { o: result.best, label: dayLabel(date) };
   }
 
-  function wornToday() { return state.wornLog.find((e) => e.date === today()); }
+  // A plan that no longer passes (the forecast or the closet changed overnight).
+  function outdatedPlan(plan, date) {
+    const pieces = plan.itemIds.map(item).filter(Boolean);
+    const w = weatherNow(date);
+    const changed = plan.feelsLike != null && Math.abs(plan.feelsLike - w.feelsLike) >= 3
+      ? `The forecast changed since you set this: ${temp(plan.feelsLike)} then, ${temp(w.feelsLike)} now.`
+      : 'Your closet or rules changed since you set this.';
+    const by = (cat) => pieces.find((p) => p.category === cat) || null;
+    return {
+      pieces, pants: by('pants'), shirt: null, layers: [], belt: by('belt'), socks: by('socks'), socksLine: null,
+      why: [], notes: [changed, 'It may not suit the day anymore.'], missing: [],
+    };
+  }
 
-  function wear(o) {
-    const t = today();
-    const w = weatherNow();
-    state.wornLog = state.wornLog.filter((e) => e.date !== t)
-      .concat({ date: t, itemIds: o.pieces.map((p) => p.id), feelsLike: w.feelsLike });
-    state.items = E.applyWornLog(state.items, state.wornLog);
+  // Wear counts only include days that have happened; a plan for tomorrow isn't worn yet.
+  function refreshCounts() {
+    state.items = E.applyWornLog(state.items, state.wornLog.filter((e) => e.date <= today()));
+  }
+
+  function wear(o, date) {
+    const w = weatherNow(date);
+    state.wornLog = state.wornLog.filter((e) => e.date !== date)
+      .concat({ date, itemIds: o.pieces.map((p) => p.id), feelsLike: w.feelsLike });
+    refreshCounts();
     state.lastPants = o.pants.id;
+    shown = 'best';
     save();
     render();
-    toast('Logged. Have a good day.');
+    toast(date === today() ? 'Logged. Have a good day.' : `Set for ${dayName(date)}. Sleep well.`);
+  }
+
+  function unplan(date) {
+    state.wornLog = state.wornLog.filter((e) => e.date !== date);
+    refreshCounts();
+    shown = 'best';
+    save();
+    render();
   }
 
   // ---------- sheet ----------
@@ -404,8 +464,8 @@
 
   // ----- today -----
 
-  function weatherStrip() {
-    const w = weatherNow();
+  function weatherStrip(date) {
+    const w = weatherNow(date);
     const band = E.bandFor(w.feelsLike, state.bands);
     const attribution = '<a class="attr" href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>';
     if (!w.live) {
@@ -437,22 +497,31 @@
   }
 
   function todayView() {
-    const now = new Date();
-    const head = `<div class="date">${esc(now.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }))}</div>
-      <h1>${esc(now.toLocaleDateString(undefined, { weekday: 'long' }))}</h1>`;
+    const date = targetDate();
+    const isToday = date === today();
+    const next = nextWorkday(today());
+    const when = isToday ? 'Today' : date === E.addDays(today(), 1) ? 'Tomorrow' : 'Next workday';
+    const dateText = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+    const head = `<div class="head-row">
+        <div><div class="date">${esc(when)} · ${esc(dateText)}</div><h1>${esc(dayName(date))}</h1></div>
+      </div>
+      <div class="seg day-seg" role="group" aria-label="Dress for">
+        <button data-action="target" data-value="today" aria-pressed="${isToday}">Today</button>
+        <button data-action="target" data-value="next" aria-pressed="${!isToday}">${esc(dayName(next))}</button>
+      </div>`;
     const pantsList = owned('pants');
     if (!pantsList.length) {
-      return `${head}${weatherStrip()}<div class="empty"><p>Add the pants you own to get an outfit.</p>
+      return `${head}${weatherStrip(date)}<div class="empty"><p>Add the pants you own to get an outfit.</p>
         <button class="btn" data-action="new" data-category="pants">Add pants</button></div>`;
     }
-    const pants = currentPants();
-    const flags = dayFlags();
-    const result = compute(pants);
-    const { o, label } = shownOutfit(result);
-    const logged = wornToday();
-    const isWorn = logged && logged.itemIds.join('|') === outfitKey(o);
+    const pants = currentPants(date);
+    const flags = dayFlags(date);
+    const result = compute(pants, date);
+    const { o, label, planned, outdated } = shownOutfit(result, date, pants);
+    const isWorn = !!planned;
+    const wearLabel = isToday ? (isWorn ? 'Wearing this today' : 'Wear this') : `Set for ${dayName(date)}`;
 
-    const picker = `<div class="section-label" id="pants-label">Today I’m wearing</div>
+    const picker = `<div class="section-label" id="pants-label">${isToday ? 'Today I’m wearing' : `On ${esc(dayName(date))} I’m wearing`}</div>
       <div class="pants" role="radiogroup" aria-labelledby="pants-label">${pantsList.map((p) =>
         `<button class="pant" role="radio" aria-checked="${p.id === pants.id}" data-action="pants" data-id="${esc(p.id)}">
           ${thumb(p, 'lg')}<span>${esc(p.name)}</span></button>`).join('')}</div>`;
@@ -462,24 +531,26 @@
       ${toggle('walk', flags.lunchWalk, 'Lunch walk')}
     </div>`;
 
-    return `${head}${weatherStrip()}${picker}${toggles}${outfitCard(o, label, isWorn)}
-      <div class="actions">
-        <button class="btn block" data-action="wear" ${isWorn ? 'disabled' : ''}>${isWorn ? 'Wearing this today' : 'Wear this'}</button>
+    const pill = isWorn ? (isToday ? 'Worn today' : 'Planned') : '';
+    const actions = outdated
+      ? `<button class="btn block" data-action="unplan">Show a fresh pick</button>`
+      : `<button class="btn block" data-action="wear" ${isWorn ? 'disabled' : ''}>${esc(wearLabel)}</button>
         <div class="actions-row">
           ${result.alternate ? `<button class="link" data-action="alternate">${shown === 'best' ? 'Show alternate' : 'Show best'}</button>` : '<span></span>'}
-          ${o.shirt ? '<button class="link" data-action="swap">Swap one piece</button>' : ''}
-        </div>
-      </div>`;
+          ${isWorn ? `<button class="link" data-action="unplan">${isToday ? 'Undo' : 'Clear plan'}</button>` : o.shirt ? '<button class="link" data-action="swap">Swap one piece</button>' : ''}
+        </div>`;
+    return `${head}${weatherStrip(date)}${picker}${toggles}${outfitCard(o, label, pill)}
+      <div class="actions">${actions}</div>`;
   }
 
-  function outfitCard(o, label, isWorn) {
+  function outfitCard(o, label, pill) {
     const main = o.pieces.filter((p) => p.category !== 'belt' && p.category !== 'socks');
     const extras = [];
     extras.push(o.belt ? `Belt: ${o.belt.name}` : null);
     extras.push(o.socks ? `Socks: ${o.socks.name}` : o.socksLine ? `Socks: ${o.socksLine}` : null);
     const extraLine = extras.filter(Boolean).join(' · ');
     return `<section class="card" aria-label="${esc(label)}">
-      <div class="card-top"><span class="eyebrow">${esc(label)}</span>${isWorn ? '<span class="pill">Worn today</span>' : ''}</div>
+      <div class="card-top"><span class="eyebrow">${esc(label)}</span>${pill ? `<span class="pill">${esc(pill)}</span>` : ''}</div>
       <ol class="pieces">${main.map((p) => `<li>${thumb(p)}<span><b>${esc(p.name)}</b><small>${esc(SINGULAR[p.category])}</small></span></li>`).join('')}</ol>
       ${extraLine ? `<p class="extras">${esc(extraLine)}</p>` : ''}
       ${o.why.length ? `<ul class="why">${o.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
@@ -489,9 +560,10 @@
   }
 
   function swapView() {
-    const pants = currentPants();
-    const result = compute(pants);
-    const { o } = shownOutfit(result);
+    const date = targetDate();
+    const pants = currentPants(date);
+    const result = compute(pants, date);
+    const { o } = shownOutfit(result, date, pants);
     const slots = ['shirt', 'layers', 'outerwear', 'shoes'];
     const blocks = slots.map((slot) => {
       const opts = E.swapOptions(result, o, slot);
@@ -731,8 +803,8 @@
           <output>${state.settings.rainThreshold}%</output>
           <button data-action="rain" data-delta="10" aria-label="Raise rain threshold">+</button></div></div>
 
-      <div class="section-label">Morning reminder</div>
-      <p class="hint">Home-screen web apps can’t send scheduled notifications, so this adds a repeating weekday event to your calendar. Its link opens today’s outfit.</p>
+      <div class="section-label">Evening reminder</div>
+      <p class="hint">Home-screen web apps can’t send scheduled notifications, so this adds a repeating event to your calendar, Sunday to Thursday, to set the next day’s outfit. Its link opens the app.</p>
       <div class="remind"><input type="time" id="f-remind" value="${esc(state.settings.reminder)}" aria-label="Reminder time">
         <button class="btn small" data-action="remind">Add to Calendar</button></div>
 
@@ -900,9 +972,9 @@
     const ics = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cohete//Outfit picker//EN', 'BEGIN:VEVENT',
       `UID:cohete-${uid()}@local`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
-      `DTSTART:${start}`, 'DURATION:PT5M', 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
-      'SUMMARY:Pick today’s outfit', `URL:${url}`, `DESCRIPTION:Open ${url}`,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Pick today’s outfit', 'TRIGGER:PT0M', 'END:VALARM',
+      `DTSTART:${start}`, 'DURATION:PT5M', 'RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH',
+      'SUMMARY:Set tomorrow’s outfit', `URL:${url}`, `DESCRIPTION:Open ${url}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Set tomorrow’s outfit', 'TRIGGER:PT0M', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR',
     ].join('\r\n');
     state.settings.reminder = time;
@@ -926,20 +998,29 @@
         render();
         window.scrollTo(0, 0);
         break;
+      case 'target':
+        targetMode = el.dataset.value;
+        shown = 'best';
+        render();
+        break;
+      case 'unplan':
+        unplan(targetDate());
+        break;
       case 'pants':
+        pantsChoice[targetDate()] = id;
         state.lastPants = id;
         shown = 'best';
         save();
         render();
         break;
       case 'meeting':
-        dayFlags().meetingDay = !dayFlags().meetingDay;
+        dayFlags(targetDate()).meetingDay = !dayFlags(targetDate()).meetingDay;
         shown = 'best';
         save();
         render();
         break;
       case 'walk':
-        dayFlags().lunchWalk = !dayFlags().lunchWalk;
+        dayFlags(targetDate()).lunchWalk = !dayFlags(targetDate()).lunchWalk;
         shown = 'best';
         save();
         render();
@@ -955,8 +1036,9 @@
         render();
         break;
       case 'wear': {
-        const result = compute(currentPants());
-        wear(shownOutfit(result).o);
+        const date = targetDate();
+        const pants = currentPants(date);
+        wear(shownOutfit(compute(pants, date), date, pants).o, date);
         break;
       }
       case 'swap':
@@ -1153,7 +1235,7 @@
         break;
       case 'remind': {
         const input = document.getElementById('f-remind');
-        reminder(input && /^\d{2}:\d{2}$/.test(input.value) ? input.value : '07:00');
+        reminder(input && /^\d{2}:\d{2}$/.test(input.value) ? input.value : '20:00');
         break;
       }
       case 'export':
@@ -1228,6 +1310,10 @@
     const t = today();
     if (t !== lastToday) {
       lastToday = t;
+      targetMode = defaultMode();
+      pantsChoice = {};
+      refreshCounts();
+      save();
       shown = 'best';
       if (!sheet) render();
     }
@@ -1252,6 +1338,7 @@
     state = load() || fromSeed();
     if (!state.rules.length) state.rules = fromSeed().rules;
     if (!state.bands.length) state.bands = fromSeed().bands;
+    refreshCounts();
     save();
     render();
     if (!state.setupDone) openSheet({ type: 'setup', draft: setupDraft() });

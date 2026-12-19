@@ -421,7 +421,7 @@
       hard.forEach((r) => { if (r.kind === 'layering' && r.note && pieces.some((i) => matches(i, r.when, ctx))) notes.push(r.note); });
       if (outerMode === 'optional' && !c.outerwear && coats.length) notes.push('A light jacket is optional.');
       if (weather && weather.rainChance >= rainAt) notes.push(`Rain likely (${weather.rainChance}%): bring an umbrella.`);
-      if (underdressed) notes.push('You’re under-dressed today: this is the warmest your closet allows.');
+      if (underdressed) notes.push('Under-dressed for this weather: this is the warmest your closet allows.');
       const outfitMissing = missing.concat(belt.missing || [], socks.missing || []);
       return Object.assign(c, {
         belt: belt.item,

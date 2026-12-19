@@ -334,3 +334,11 @@ test('°F and °C', () => {
   assert.equal(E.toC(50), 10);
   assert.equal(E.toF(10), 50);
 });
+
+test('planning the night before: today’s outfit counts as yesterday', () => {
+  // Thursday evening, planning Friday: the pink shirt worn Thursday is skipped.
+  const items = closet();
+  const r = E.pickOutfits(items.find((i) => i.id === GRAY), { feelsLike: 50, rainChance: 0, date: '2026-12-25' }, {}, items, seed.rules,
+    [{ date: '2026-12-24', itemIds: ['seed-shirt-pink', GRAY] }], { bands: seed.bands });
+  assert.equal(r.best.shirt.id, 'seed-shirt-white');
+});
