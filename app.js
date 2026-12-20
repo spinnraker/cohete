@@ -21,6 +21,7 @@
   };
   const SLOT_LABEL = { shirt: 'Shirt', layers: 'Layer', outerwear: 'Outerwear', shoes: 'Shoes' };
   const FORMALITY = ['Casual', 'Smart casual', 'Dressy'];
+  const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const WARMTH = ['None', 'Light', 'Medium', 'Heavy'];
 
   const app = document.getElementById('app');
@@ -64,6 +65,10 @@
     if (p.settings && typeof p.settings === 'object') out.settings = Object.assign(defaults().settings, p.settings);
     if (p.days && typeof p.days === 'object') out.days = p.days;
     if (out.settings && out.settings.reminder === '07:00') out.settings.reminder = '20:00'; // morning default → evening
+    if (out.settings) {
+      const od = Array.isArray(out.settings.officeDays) ? out.settings.officeDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [];
+      out.settings.officeDays = od.length ? Array.from(new Set(od)).sort() : [2, 3, 4];
+    }
     if (typeof p.lastPants === 'string') out.lastPants = p.lastPants;
     if (typeof p.setupDone === 'boolean') out.setupDone = p.setupDone;
     if (p.weather && typeof p.weather.fetchedAt === 'number') out.weather = p.weather;
@@ -74,7 +79,7 @@
   function defaults() {
     return {
       items: [], rules: [], bands: [], wornLog: [],
-      settings: { unit: 'F', location: null, rainThreshold: 50, reminder: '20:00' },
+      settings: { unit: 'F', location: null, rainThreshold: 50, reminder: '20:00', officeDays: [2, 3, 4] },
       days: {},
       lastPants: null,
       setupDone: false,
@@ -225,21 +230,31 @@
 
   function weekdayOf(key) { return new Date(`${key}T12:00:00`).getDay(); }
 
-  function nextWorkday(key) {
+  function officeDays() { return state.settings.officeDays && state.settings.officeDays.length ? state.settings.officeDays : [2, 3, 4]; }
+
+  function isOfficeDay(key) { return officeDays().includes(weekdayOf(key)); }
+
+  function nextOfficeDay(key) {
     let d = E.addDays(key, 1);
-    while (weekdayOf(d) === 0 || weekdayOf(d) === 6) d = E.addDays(d, 1);
+    for (let i = 0; i < 7 && !isOfficeDay(d); i++) d = E.addDays(d, 1);
     return d;
   }
 
-  // Evenings and weekends plan the next workday; mornings dress for today.
+  // The office day before this one: what counts as "yesterday" for repeats.
+  function prevOfficeDay(key) {
+    let d = E.addDays(key, -1);
+    for (let i = 0; i < 7 && !isOfficeDay(d); i++) d = E.addDays(d, -1);
+    return d;
+  }
+
+  // Mornings of office days dress for today; evenings and days off plan the next office day.
   function defaultMode() {
-    const wd = new Date().getDay();
-    return wd === 0 || wd === 6 || new Date().getHours() >= 14 ? 'next' : 'today';
+    return !isOfficeDay(today()) || new Date().getHours() >= 14 ? 'next' : 'today';
   }
 
   function targetDate() {
     if (!targetMode) targetMode = defaultMode();
-    return targetMode === 'today' ? today() : nextWorkday(today());
+    return targetMode === 'today' ? today() : nextOfficeDay(today());
   }
 
   function dayName(key) { return new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' }); }
@@ -267,12 +282,12 @@
     if (!loc) return;
     const w = state.weather;
     const sameSpot = w && w.lat === loc.lat && w.lon === loc.lon;
-    const covered = w && E.summarize(w.hourly, today()) && E.summarize(w.hourly, nextWorkday(today()));
+    const covered = w && E.summarize(w.hourly, today()) && E.summarize(w.hourly, nextOfficeDay(today()));
     if (!force && sameSpot && E.cacheState(w, Date.now()).fresh && covered) return;
     weatherStatus = 'loading';
     if (view === 'today' && !sheet) render();
     const url = `${FORECAST}?latitude=${loc.lat}&longitude=${loc.lon}` +
-      '&hourly=apparent_temperature,precipitation_probability&temperature_unit=fahrenheit&timezone=auto&forecast_days=4';
+      '&hourly=apparent_temperature,precipitation_probability&temperature_unit=fahrenheit&timezone=auto&forecast_days=7';
     fetch(url)
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then((data) => {
@@ -342,7 +357,7 @@
     const p = items.find((i) => i.id === pants.id);
     const w = weatherNow(date);
     return E.pickOutfits(p, w, dayFlags(date), items, state.rules, log, {
-      bands: state.bands, rainThreshold: state.settings.rainThreshold, today: date,
+      bands: state.bands, rainThreshold: state.settings.rainThreshold, today: date, previousDay: prevOfficeDay(date),
     });
   }
 
@@ -499,8 +514,8 @@
   function todayView() {
     const date = targetDate();
     const isToday = date === today();
-    const next = nextWorkday(today());
-    const when = isToday ? 'Today' : date === E.addDays(today(), 1) ? 'Tomorrow' : 'Next workday';
+    const next = nextOfficeDay(today());
+    const when = isToday ? 'Today' : date === E.addDays(today(), 1) ? 'Tomorrow' : 'Next office day';
     const dateText = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
     const head = `<div class="head-row">
         <div><div class="date">${esc(when)} · ${esc(dateText)}</div><h1>${esc(dayName(date))}</h1></div>
@@ -791,6 +806,11 @@
         <button class="link strong" data-action="city-search">Search</button></div>
       ${results}
 
+      <div class="section-label" id="office-label">Office days</div>
+      <div class="chips" role="group" aria-labelledby="office-label">${[1, 2, 3, 4, 5, 6, 0].map((d) =>
+        `<button class="chip" data-action="office-day" data-value="${d}" aria-pressed="${officeDays().includes(d)}">${esc(WEEKDAYS[d])}</button>`).join('')}</div>
+      <p class="hint">In the evening and on days you’re not in, Today plans your next office day.</p>
+
       <div class="section-label">Units</div>
       ${seg('unit', [['F', '°F'], ['C', '°C']], state.settings.unit)}
 
@@ -804,7 +824,7 @@
           <button data-action="rain" data-delta="10" aria-label="Raise rain threshold">+</button></div></div>
 
       <div class="section-label">Evening reminder</div>
-      <p class="hint">Home-screen web apps can’t send scheduled notifications, so this adds a repeating event to your calendar, Sunday to Thursday, to set the next day’s outfit. Its link opens the app.</p>
+      <p class="hint">Home-screen web apps can’t send scheduled notifications, so this adds a repeating event to your calendar the evening before each office day (${esc(officeDays().map((d) => WEEKDAYS[(d + 6) % 7]).join(', '))}) to set the next day’s outfit. Its link opens the app.</p>
       <div class="remind"><input type="time" id="f-remind" value="${esc(state.settings.reminder)}" aria-label="Reminder time">
         <button class="btn small" data-action="remind">Add to Calendar</button></div>
 
@@ -978,7 +998,7 @@
     const ics = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cohete//Outfit picker//EN', 'BEGIN:VEVENT',
       `UID:cohete-${uid()}@local`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
-      `DTSTART:${start}`, 'DURATION:PT5M', 'RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH',
+      `DTSTART:${start}`, 'DURATION:PT5M', `RRULE:FREQ=WEEKLY;BYDAY=${officeDays().map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][(d + 6) % 7]).join(',')}`,
       'SUMMARY:Set tomorrow’s outfit', `URL:${url}`, `DESCRIPTION:Open ${url}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Set tomorrow’s outfit', 'TRIGGER:PT0M', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR',
@@ -1270,6 +1290,17 @@
         const key = el.dataset.action.slice(6);
         sheet.draft[key] = !sheet.draft[key];
         renderSheet();
+        break;
+      }
+      case 'office-day': {
+        const d = Number(el.dataset.value);
+        const days = officeDays();
+        if (days.includes(d) && days.length === 1) { toast('Keep at least one office day'); return; }
+        state.settings.officeDays = days.includes(d) ? days.filter((x) => x !== d) : days.concat(d).sort();
+        targetMode = defaultMode();
+        shown = 'best';
+        save();
+        render();
         break;
       }
       case 'apply-update':

@@ -353,3 +353,16 @@ test('the version agrees everywhere it appears', () => {
   assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes(`const CACHE = 'cohete-${E.VERSION}'`), 'sw.js CACHE');
   assert.ok(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').includes(`**${E.VERSION}**`), 'CHANGELOG.md');
 });
+
+test('office days: "yesterday" can be the last office day', () => {
+  // Planning Tuesday Dec 22; the white shirt was worn Thursday Dec 17.
+  const items = closet();
+  const log = [{ date: '2026-12-17', itemIds: ['seed-shirt-white', GRAY] }];
+  const opts = { bands: seed.bands };
+  const w = { feelsLike: 50, rainChance: 0, date: '2026-12-22' };
+  const calendar = E.pickOutfits(items.find((i) => i.id === GRAY), w, {}, items, seed.rules, log, opts);
+  assert.ok(!calendar.best.fired.some((f) => f.id === 'S8'));
+  const office = E.pickOutfits(items.find((i) => i.id === GRAY), w, {}, items, seed.rules, log, Object.assign({ previousDay: '2026-12-17' }, opts));
+  assert.ok(office.all.find((o) => o.shirt.id === 'seed-shirt-white').fired.some((f) => f.id === 'S8'));
+  assert.equal(office.best.shirt.id, 'seed-shirt-pink');
+});
