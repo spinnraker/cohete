@@ -4,7 +4,8 @@ Your version is at the bottom of Settings.
 
 | Version | Date | What changed |
 |---|---|---|
-| **1.4.0** | Dec 20, 2026 | Office days (Tuesday to Thursday, set in Settings): Today plans your next office day in the evening and on days you’re not in, so Thursday evening plans Tuesday. Repeats are judged against your last office day, the forecast covers 7 days, and the evening reminder fires the night before each office day. |
+| **1.5.0** | Dec 20, 2026 | Socks and belt are part of the plan: each gets its own row on the outfit card. When the closet doesn’t have the socks or belt the outfit needs, the row shows them (“Navy socks”) with I have these, which adds them in one tap and keeps your plan. |
+| 1.4.0 | Dec 20, 2026 | Office days (Tuesday to Thursday, set in Settings): Today plans your next office day in the evening and on days you’re not in, so Thursday evening plans Tuesday. Repeats are judged against your last office day, the forecast covers 7 days, and the evening reminder fires the night before each office day. |
 | 1.3.0 | Dec 19, 2026 | Updates: when a new version is ready, a banner offers to reload into it. The app checks each time you open it, and Settings shows your version and has Check for updates. |
 | 1.2.0 | Dec 19, 2026 | Plan the night before: Today switches between today and the next workday, and opens on the next workday in the evening and on weekends. A plan shows in the morning, and is flagged if the forecast changed. The calendar reminder is now in the evening, Sunday to Thursday. |
 | 1.1.0 | Dec 19, 2026 | Never two vests (or two of anything) in one outfit. Below freezing without a sweater, the card asks for a sweater. |

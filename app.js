@@ -368,8 +368,17 @@
   function shownOutfit(result, date, pants) {
     const plan = planFor(date);
     if (shown === 'best' && plan && plan.itemIds.includes(pants.id)) {
-      const o = result.all.find((x) => outfitKey(x) === plan.itemIds.join('|'));
-      if (o) return { o, label: dayLabel(date), planned: true };
+      // Match on the main pieces, so adding socks or a belt keeps the plan and fills them in.
+      const core = (ids) => ids.filter((id) => item(id) && !['belt', 'socks'].includes(item(id).category)).join('|');
+      const o = result.all.find((x) => outfitKey(x) === plan.itemIds.join('|')) ||
+        result.all.find((x) => core(x.pieces.map((p) => p.id)) === core(plan.itemIds));
+      if (o) {
+        if (outfitKey(o) !== plan.itemIds.join('|') && date >= today()) {
+          plan.itemIds = o.pieces.map((p) => p.id);
+          save();
+        }
+        return { o, label: dayLabel(date), planned: true };
+      }
       return { o: outdatedPlan(plan, date), label: dayLabel(date), planned: true, outdated: true };
     }
     if (shown === 'alternate' && result.alternate) return { o: result.alternate, label: 'Alternate' };
@@ -559,18 +568,26 @@
   }
 
   function outfitCard(o, label, pill) {
-    const main = o.pieces.filter((p) => p.category !== 'belt' && p.category !== 'socks');
-    const extras = [];
-    extras.push(o.belt ? `Belt: ${o.belt.name}` : null);
-    extras.push(o.socks ? `Socks: ${o.socks.name}` : o.socksLine ? `Socks: ${o.socksLine}` : null);
-    const extraLine = extras.filter(Boolean).join(' · ');
+    // Every piece in wear order, belt and socks included. Accessories the closet
+    // lacks get a placeholder row with a one-tap "I have these".
+    const wanted = o.wanted || [];
+    const rows = o.pieces.map((p) => ({ cat: p.category, html: `<li>${thumb(p)}<span><b>${esc(p.name)}</b><small>${esc(SINGULAR[p.category])}</small></span></li>` }));
+    wanted.forEach((w) => {
+      const name = `${w.color ? colorName(w.color)[0].toUpperCase() + colorName(w.color).slice(1) + ' ' : ''}${w.category === 'socks' ? 'socks' : 'belt'}`;
+      const sw = w.color ? `style="--c:${SWATCH[w.color]}"` : '';
+      rows.push({ cat: w.category, html: `<li class="wanted"><span class="thumb swatch want" ${sw} aria-hidden="true"></span>
+        <span><b>${esc(name)}</b><small>Not in your closet</small></span>
+        ${w.color ? `<button class="have" data-action="have" data-key="${esc(w.category)}" data-value="${esc(w.color)}">I have these</button>` : ''}</li>` });
+    });
+    if (!o.socks && o.socksLine) rows.push({ cat: 'socks', html: `<li><span class="thumb" aria-hidden="true"></span><span><b>${esc(o.socksLine)}</b><small>Socks</small></span></li>` });
+    rows.sort((a, b) => E.WEAR_ORDER.indexOf(a.cat) - E.WEAR_ORDER.indexOf(b.cat));
+    const shownMissing = o.missing.filter((m) => !wanted.some((w) => w.missing === m));
     return `<section class="card" aria-label="${esc(label)}">
       <div class="card-top"><span class="eyebrow">${esc(label)}</span>${pill ? `<span class="pill">${esc(pill)}</span>` : ''}</div>
-      <ol class="pieces">${main.map((p) => `<li>${thumb(p)}<span><b>${esc(p.name)}</b><small>${esc(SINGULAR[p.category])}</small></span></li>`).join('')}</ol>
-      ${extraLine ? `<p class="extras">${esc(extraLine)}</p>` : ''}
+      <ol class="pieces">${rows.map((r) => r.html).join('')}</ol>
       ${o.why.length ? `<ul class="why">${o.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
       ${o.notes.length ? `<ul class="notes">${o.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-      ${o.missing.length ? `<div class="missing">${o.missing.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+      ${shownMissing.length ? `<div class="missing">${shownMissing.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
     </section>`;
   }
 
@@ -1290,6 +1307,23 @@
         const key = el.dataset.action.slice(6);
         sheet.draft[key] = !sheet.draft[key];
         renderSheet();
+        break;
+      }
+      case 'have': {
+        const cat = el.dataset.key;
+        const color = el.dataset.value;
+        const wish = state.items.find((i) => i.category === cat && i.color === color && i.status === 'wishlist');
+        if (wish) wish.status = 'owned';
+        else {
+          state.items.push({
+            id: `item-${uid()}`, name: `${colorName(color)[0].toUpperCase()}${colorName(color).slice(1)} ${cat === 'socks' ? 'socks' : 'belt'}`,
+            category: cat, color, tags: [], formality: 2, warmth: E.CATEGORY_DEFAULTS[cat].warmth, status: 'owned',
+            photo: false, wearCount: 0, lastWorn: null,
+          });
+        }
+        save();
+        render();
+        toast(`Added ${wish ? wish.name : `${colorName(color)} ${cat}`} to your closet`);
         break;
       }
       case 'office-day': {

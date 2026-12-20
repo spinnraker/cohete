@@ -199,6 +199,9 @@ h1.page-title { margin-top: 28px; margin-bottom: 18px; }
 .pieces b { display: block; font-weight: 600; font-size: 16px; line-height: 1.25; }
 .pieces small { font-size: 13px; color: var(--muted); }
 
+.pieces li.wanted b { color: var(--muted); }
+.thumb.want { background: var(--c, var(--faint)); opacity: .55; box-shadow: none; outline: 1.5px dashed var(--muted); outline-offset: 2px; }
+.have { flex: none; margin-left: auto; height: 32px; padding: 0 12px; border-radius: 16px; border: 1.5px solid var(--fg); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .extras { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .why { margin-top: 14px; }
 .why li { font-weight: 600; font-size: 15px; padding-left: 16px; position: relative; }

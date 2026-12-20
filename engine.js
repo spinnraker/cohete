@@ -46,7 +46,7 @@
   // Bump on every release, together with package.json, the CACHE name in sw.js
   // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
   // what makes phones download the new files.
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const RELEASED = '2026-12-20';
 
   const RECENCY_MAX = 7;
@@ -306,7 +306,8 @@
     const match = socks.find((s) => !want || s.color === want);
     if (match) return { item: match };
     if (band.noShowSocks) return { item: null, line: 'No-show socks, or none' };
-    return { item: null, missing: `Add ${want ? plainColor(want) + ' ' : 'matching '}socks for ${plainColor(pants.color)} pants` };
+    const missing = `Add ${want ? plainColor(want) + ' ' : 'matching '}socks for ${plainColor(pants.color)} pants`;
+    return { item: null, missing, wanted: { category: 'socks', color: want || null, missing } };
   }
 
   function pickBelt(outfitItems, rule, usable, hard, ctx) {
@@ -317,7 +318,8 @@
       if (b) return { item: b };
     }
     if (belts.length) return { item: belts[0] };
-    return { item: null, missing: `Add a ${prefer.length ? plainColor(prefer[0]) + ' ' : ''}belt` };
+    const missing = `Add a ${prefer.length ? plainColor(prefer[0]) + ' ' : ''}belt`;
+    return { item: null, missing, wanted: { category: 'belt', color: prefer[0] || null, missing } };
   }
 
   /*
@@ -435,6 +437,8 @@
         belt: belt.item,
         socks: socks.item,
         socksLine: socks.line || null,
+        // Accessories the outfit calls for but the closet lacks, for the card to show as rows.
+        wanted: [belt.wanted, socks.wanted].filter(Boolean),
         pieces,
         score: s.total,
         fired: s.fired,

@@ -366,3 +366,11 @@ test('office days: "yesterday" can be the last office day', () => {
   assert.ok(office.all.find((o) => o.shirt.id === 'seed-shirt-white').fired.some((f) => f.id === 'S8'));
   assert.equal(office.best.shirt.id, 'seed-shirt-pink');
 });
+
+test('missing socks and belt are named as wanted rows', () => {
+  const r = pick(NAVY, 50);
+  assert.deepEqual(r.best.wanted.map((w) => [w.category, w.color]), [['belt', 'cognac'], ['socks', 'navy']]);
+  const owned = pick(NAVY, 50, { own: ['seed-socks-navy', 'seed-belt-cognac'] });
+  assert.deepEqual(owned.best.wanted, []);
+  assert.equal(owned.best.socks.id, 'seed-socks-navy');
+});
