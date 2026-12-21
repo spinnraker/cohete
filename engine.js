@@ -28,13 +28,13 @@
   'use strict';
 
   const CATEGORIES = ['pants', 'shirt', 'sweater', 'vest', 'blazer', 'outerwear', 'shoes', 'belt', 'socks'];
-  const COLORS = ['white', 'pink', 'light-blue', 'navy', 'gray', 'charcoal', 'black', 'olive', 'brown', 'cognac', 'camel', 'cream', 'indigo'];
+  const COLORS = ['white', 'pink', 'light-blue', 'navy', 'gray', 'charcoal', 'black', 'olive', 'brown', 'cognac', 'camel', 'cream', 'indigo', 'lilac'];
   const LAYERS = ['sweater', 'vest', 'blazer'];
   // The order pieces go on, used for the outfit card.
   const WEAR_ORDER = ['shirt', 'pants', 'belt', 'socks', 'sweater', 'vest', 'blazer', 'shoes', 'outerwear'];
   const CATEGORY_DEFAULTS = {
     pants: { formality: 2, warmth: 1, tags: ['tailored', 'jeans', 'chino'] },
-    shirt: { formality: 2, warmth: 0, tags: ['button-down', 'oxford', 'winchester'] },
+    shirt: { formality: 2, warmth: 0, tags: ['button-down', 'oxford', 'winchester', 'pattern', 'stripe', 'pinstripe', 'polka-dot'] },
     sweater: { formality: 2, warmth: 2, tags: ['fine-knit', 'crewneck', 'v-neck', 'cardigan'] },
     vest: { formality: 2, warmth: 2, tags: ['tailored-vest', 'quilted-vest'] },
     blazer: { formality: 3, warmth: 1, tags: ['single-breasted', 'double-breasted'] },
@@ -46,7 +46,7 @@
   // Bump on every release, together with package.json, the CACHE name in sw.js
   // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
   // what makes phones download the new files.
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   const RELEASED = '2026-12-20';
 
   const RECENCY_MAX = 7;
@@ -556,6 +556,29 @@
     return { out, dropped };
   }
 
+  // Brings saved data up to the current seed: adds seed items and rules newer
+  // than `fromVersion`, and updates changed seed rules while keeping your
+  // on/off switch and weight. Pieces you deleted from an older seed stay gone.
+  function upgrade(closet, seed, fromVersion) {
+    const from = Number.isInteger(fromVersion) ? fromVersion : 1;
+    const items = closet.items.slice();
+    const rules = closet.rules.slice();
+    (seed.items || []).filter((i) => (i.since || 1) > from && !items.some((x) => x.id === i.id)).forEach((raw) => {
+      const c = cleanItem(raw);
+      if (c) items.push(c);
+    });
+    (seed.rules || []).filter((r) => (r.since || 1) > from).forEach((raw) => {
+      const c = cleanRule(raw);
+      if (!c) return;
+      const at = rules.findIndex((x) => x.id === c.id);
+      if (at === -1) { rules.push(c); return; }
+      c.enabled = rules[at].enabled;
+      if (c.type === 'soft' && rules[at].type === 'soft') c.weight = rules[at].weight;
+      rules[at] = c;
+    });
+    return Object.assign({}, closet, { items, rules });
+  }
+
   // Returns { closet: { items, rules, bands, wornLog }, dropped }.
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
@@ -600,5 +623,6 @@
     swapOptions,
     compatibility,
     normalize,
+    upgrade,
   };
 });

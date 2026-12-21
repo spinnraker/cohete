@@ -9,7 +9,7 @@
   const SWATCH = {
     white: '#f7f7f4', pink: '#f1c3cb', 'light-blue': '#b8d3ec', navy: '#1f2a48', gray: '#8f9297',
     charcoal: '#3b3e44', black: '#111111', olive: '#6b6b38', brown: '#6a4a2e', cognac: '#9c5a2b',
-    camel: '#c39a69', cream: '#efe5cf', indigo: '#2c3459',
+    camel: '#c39a69', cream: '#efe5cf', indigo: '#2c3459', lilac: '#c8b6e2',
   };
   const CATEGORY_LABEL = {
     pants: 'Pants', shirt: 'Shirts', sweater: 'Sweaters', vest: 'Vests', blazer: 'Blazers',
@@ -71,6 +71,7 @@
     }
     if (typeof p.lastPants === 'string') out.lastPants = p.lastPants;
     if (typeof p.setupDone === 'boolean') out.setupDone = p.setupDone;
+    if (Number.isInteger(p.seedVersion)) out.seedVersion = p.seedVersion;
     if (p.weather && typeof p.weather.fetchedAt === 'number') out.weather = p.weather;
     if (Number.isFinite(p.manualTemp)) out.manualTemp = p.manualTemp;
     return out;
@@ -90,7 +91,7 @@
 
   function fromSeed() {
     const { closet } = E.normalize(seed);
-    return Object.assign(defaults(), closet);
+    return Object.assign(defaults(), closet, { seedVersion: seed.seedVersion || 1 });
   }
 
   function save() {
@@ -957,7 +958,7 @@
 
   function exportData() {
     const out = {
-      app: 'cohete', version: 1, exportedAt: new Date().toISOString(),
+      app: 'cohete', version: 1, seedVersion: state.seedVersion || 1, exportedAt: new Date().toISOString(),
       items: state.items, rules: state.rules, bands: state.bands, wornLog: state.wornLog,
       settings: { unit: state.settings.unit, rainThreshold: state.settings.rainThreshold },
       photos,
@@ -986,6 +987,9 @@
           bands: closet.bands.length ? closet.bands : fromSeed().bands,
           setupDone: true,
         });
+        const from = Number.isInteger(raw.seedVersion) ? raw.seedVersion : 1;
+        if (from < (seed.seedVersion || 1)) Object.assign(state, E.upgrade(state, seed, from));
+        state.seedVersion = Math.max(from, seed.seedVersion || 1);
         if (raw.settings) {
           if (raw.settings.unit === 'C' || raw.settings.unit === 'F') state.settings.unit = raw.settings.unit;
           if (Number.isFinite(raw.settings.rainThreshold)) state.settings.rainThreshold = raw.settings.rainThreshold;
@@ -1454,6 +1458,9 @@
     seed = s;
     photos = p;
     state = load() || fromSeed();
+    if ((state.seedVersion || 1) < (seed.seedVersion || 1)) {
+      Object.assign(state, E.upgrade(state, seed, state.seedVersion || 1), { seedVersion: seed.seedVersion });
+    }
     if (!state.rules.length) state.rules = fromSeed().rules;
     if (!state.bands.length) state.bands = fromSeed().bands;
     refreshCounts();

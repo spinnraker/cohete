@@ -7,8 +7,10 @@ const TODAY = '2026-12-21';
 const SNEAKER = { id: 'sneaker', name: 'Everyday sneakers', category: 'shoes', color: 'white', tags: ['sneaker'], formality: 2, warmth: 0, status: 'owned' };
 
 // The seed closet plus a generic owned sneaker, with optional seed items flipped to owned.
+// The spec's acceptance tests run against the original seed closet (seed version 1).
+const ORIGINAL = seed.items.filter((i) => (i.since || 1) === 1);
 function closet(own = [], extra = []) {
-  return seed.items
+  return ORIGINAL
     .map((i) => (own.includes(i.id) ? Object.assign({}, i, { status: 'owned' }) : Object.assign({}, i)))
     .concat(SNEAKER, extra);
 }
@@ -215,7 +217,7 @@ test('results are stable', () => {
 test('why lines come from rules that fired, at most two', () => {
   const r = pick(NAVY, 50);
   assert.ok(r.best.why.length >= 1 && r.best.why.length <= 2);
-  assert.ok(r.best.why.some((w) => /pink and navy/i.test(w)));
+  assert.ok(r.best.why.some((w) => /with navy is a strong pairing/i.test(w)));
 });
 
 test('turning a rule off changes results; a user clash removes combinations', () => {
@@ -373,4 +375,60 @@ test('missing socks and belt are named as wanted rows', () => {
   const owned = pick(NAVY, 50, { own: ['seed-socks-navy', 'seed-belt-cognac'] });
   assert.deepEqual(owned.best.wanted, []);
   assert.equal(owned.best.socks.id, 'seed-socks-navy');
+});
+
+// ---------- seed version 2: new shirts and rules ----------
+
+const ALL = () => seed.items.map((i) => Object.assign({}, i)).concat(SNEAKER);
+
+test('v2 shirts: navy button-down never with navy pants or the navy blazer', () => {
+  const items = ALL();
+  for (const f of [80, 65, 50, 40]) {
+    for (const o of pick(NAVY, f, { items }).all) assert.notEqual(o.shirt.id, 'seed-shirt-navy');
+    for (const o of pick(GRAY, f, { items }).all) {
+      if (o.shirt.id === 'seed-shirt-navy') assert.ok(!o.layers.some((l) => l.id === 'seed-blazer-navy'));
+    }
+  }
+  assert.ok(pick(GRAY, 50, { items }).all.some((o) => o.shirt.id === 'seed-shirt-navy' && o.layers.some((l) => l.id === 'seed-vest-gray-tailored')));
+});
+
+test('v2 shirts: lilac works like pink, and loves the olive sweater', () => {
+  const items = ALL().map((i) => (i.id === 'seed-sweater-olive' ? Object.assign(i, { status: 'owned' }) : i));
+  const navy = pick(NAVY, 80, { items });
+  const lilac = navy.all.find((o) => o.shirt.id === 'seed-shirt-lilac-stripe');
+  assert.ok(lilac.fired.some((f) => f.id === 'S2'));
+  const cold = pick(GRAY, 40, { items }).all.find((o) => o.shirt.id === 'seed-shirt-lilac-stripe' && o.layers.some((l) => l.id === 'seed-sweater-olive'));
+  assert.ok(cold.fired.some((f) => f.id === 'S9'));
+});
+
+test('v2: polka dots work with navy pants; one pattern per outfit', () => {
+  const items = ALL();
+  assert.ok(pick(NAVY, 50, { items }).all.some((o) => o.shirt.id === 'seed-shirt-polka'));
+  const scarfish = { id: 'pv', name: 'Patterned sweater', category: 'sweater', color: 'cream', tags: ['pattern'], formality: 2, warmth: 2, status: 'owned' };
+  for (const o of pick(GRAY, 50, { items: items.concat(scarfish) }).all) {
+    assert.ok(o.pieces.filter((p) => (p.tags || []).includes('pattern')).length <= 1);
+  }
+});
+
+test('upgrade adds new seed pieces and rules, keeps your settings and deletions', () => {
+  // Version 1 had no R10, R11 or S9, and S2 matched pink only.
+  const oldRules = seed.rules.filter((r) => !['R10', 'R11', 'S9'].includes(r.id)).map((r) => JSON.parse(JSON.stringify(r)));
+  oldRules.find((r) => r.id === 'S2').all[1].color = 'pink';
+  const v1 = E.normalize({ items: ORIGINAL, rules: oldRules, bands: seed.bands }).closet;
+  v1.rules.find((r) => r.id === 'S2').weight = 5;
+  v1.rules.find((r) => r.id === 'S1').enabled = false;
+  const up = E.upgrade(v1, seed, 1);
+  for (const id of ['seed-shirt-polka', 'seed-shirt-pinstripe', 'seed-shirt-lilac-stripe', 'seed-shirt-navy']) {
+    assert.equal(up.items.find((i) => i.id === id).status, 'owned');
+  }
+  for (const id of ['R10', 'R11', 'S9']) assert.ok(up.rules.some((r) => r.id === id));
+  const s2 = up.rules.find((r) => r.id === 'S2');
+  assert.equal(s2.weight, 5, 'your weight stays');
+  assert.deepEqual(s2.all[1].color, ['pink', 'lilac'], 'the rule itself updates');
+  assert.equal(up.rules.find((r) => r.id === 'S1').enabled, false, 'your switch stays');
+  // Running it again changes nothing.
+  assert.equal(E.upgrade(up, seed, 2).items.length, up.items.length);
+  // A piece you deleted after upgrading doesn't come back.
+  const gone = Object.assign({}, up, { items: up.items.filter((i) => i.id !== 'seed-shirt-polka') });
+  assert.ok(!E.upgrade(gone, seed, 2).items.some((i) => i.id === 'seed-shirt-polka'));
 });
