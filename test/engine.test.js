@@ -72,11 +72,18 @@ test('4. gray pants, 65°F, meeting day, Winchester owned: Winchester with blaze
   assert.ok(['seed-blazer-navy', 'seed-vest-gray-tailored'].includes(r.best.layers[0].id));
 });
 
-test('5. navy pants never get the Winchester shirt, in any weather', () => {
+// Changed from the spec (Dec 25): light blue goes with navy pants only under a vest or sweater.
+test('5. navy pants get the Winchester shirt only under a vest or sweater, in any weather', () => {
   for (const f of [90, 70, 50, 40, 20]) {
     const r = pick(NAVY, f, { own: ['seed-shirt-winchester'] });
-    for (const o of r.all) assert.notEqual(o.shirt && o.shirt.id, 'seed-shirt-winchester', `${f}°F`);
+    for (const o of r.all) {
+      if (o.shirt && o.shirt.id === 'seed-shirt-winchester') {
+        assert.ok(o.layers.some((l) => l.category === 'vest' || l.category === 'sweater'), `${f}°F`);
+      }
+    }
   }
+  // Warm days have no layer, so never then.
+  assert.ok(!pick(NAVY, 80, { own: ['seed-shirt-winchester'] }).all.some((o) => o.shirt.id === 'seed-shirt-winchester'));
 });
 
 test('6. gray tailored vest with gray tailored pants is a matching set, with the S3 bonus', () => {
@@ -248,7 +255,7 @@ test('swap one piece keeps the rest of the outfit', () => {
 test('no shirt that works: partial outfit names the missing piece', () => {
   const items = closet(['seed-shirt-winchester']).map((i) =>
     i.category === 'shirt' && i.id !== 'seed-shirt-winchester' ? Object.assign({}, i, { status: 'wishlist' }) : i);
-  const r = pick(NAVY, 65, { items });
+  const r = pick(NAVY, 80, { items }); // warm: no layer, so light blue can't go with navy
   assert.equal(r.best.shirt, null);
   assert.ok(r.best.missing.includes('Add a shirt that works with navy pants'));
 });
@@ -412,7 +419,7 @@ test('v2: polka dots work with navy pants; one pattern per outfit', () => {
 
 test('upgrade adds new seed pieces and rules, keeps your settings and deletions', () => {
   // Version 1 had no R10, R11 or S9, and S2 matched pink only.
-  const oldRules = seed.rules.filter((r) => !['R10', 'R11', 'S9'].includes(r.id)).map((r) => JSON.parse(JSON.stringify(r)));
+  const oldRules = seed.rules.filter((r) => !['R10', 'R11', 'S9', 'S10', 'S11'].includes(r.id)).map((r) => JSON.parse(JSON.stringify(r)));
   oldRules.find((r) => r.id === 'S2').all[1].color = 'pink';
   const v1 = E.normalize({ items: ORIGINAL, rules: oldRules, bands: seed.bands }).closet;
   v1.rules.find((r) => r.id === 'S2').weight = 5;
@@ -431,4 +438,45 @@ test('upgrade adds new seed pieces and rules, keeps your settings and deletions'
   // A piece you deleted after upgrading doesn't come back.
   const gone = Object.assign({}, up, { items: up.items.filter((i) => i.id !== 'seed-shirt-polka') });
   assert.ok(!E.upgrade(gone, seed, 2).items.some((i) => i.id === 'seed-shirt-polka'));
+});
+
+// ---------- seed version 3: Fursac shirts, camel sweater ----------
+
+test('v3: light blue with navy pants only under a vest or sweater, never bare or with just the blazer', () => {
+  const items = ALL();
+  for (const f of [80, 65, 50, 40, 20]) {
+    for (const o of pick(NAVY, f, { items }).all) {
+      if (o.shirt.color !== 'light-blue') continue;
+      assert.ok(o.layers.some((l) => l.category === 'vest' || l.category === 'sweater'), `${f}°F ${o.pieces.map((p) => p.name)}`);
+    }
+  }
+  assert.ok(pick(NAVY, 50, { items }).all.some((o) => o.shirt.id === 'seed-shirt-fursac-1'));
+});
+
+test('v3: light blue + gray pants + navy blazer is the classic', () => {
+  const r = pick(GRAY, 50, { items: ALL() });
+  const classic = r.all.find((o) => o.shirt.id === 'seed-shirt-fursac-1' && o.layers.some((l) => l.id === 'seed-blazer-navy'));
+  assert.ok(classic.fired.some((f) => f.id === 'S10'));
+});
+
+test('v3: camel sweater over light blue', () => {
+  const items = ALL().map((i) => (i.id === 'seed-sweater-camel' ? Object.assign(i, { status: 'owned' }) : i));
+  const o = pick(NAVY, 40, { items }).all.find((x) => x.shirt.color === 'light-blue' && x.layers.some((l) => l.id === 'seed-sweater-camel'));
+  assert.ok(o && o.fired.some((f) => f.id === 'S11'));
+  assert.equal(seed.items.find((i) => i.id === 'seed-sweater-camel').status, 'wishlist');
+});
+
+test('v3: upgrade from 2 adds both Fursac shirts and loosens R5, keeping its switch', () => {
+  const v2 = E.normalize({ items: seed.items.filter((i) => (i.since || 1) <= 2), rules: seed.rules.filter((r) => !['S10', 'S11'].includes(r.id)).map((r) => (r.id === 'R5' ? Object.assign({}, r, { unless: undefined, enabled: false }) : r)), bands: seed.bands }).closet;
+  const up = E.upgrade(v2, seed, 2);
+  assert.ok(up.items.some((i) => i.id === 'seed-shirt-fursac-2'));
+  const r5 = up.rules.find((r) => r.id === 'R5');
+  assert.deepEqual(r5.unless, { category: ['vest', 'sweater'] });
+  assert.equal(r5.enabled, false);
+});
+
+test('closet preview: light blue isn’t listed as never with navy pants (a layer makes it work)', () => {
+  const items = ALL();
+  const c = E.compatibility(items.find((i) => i.id === 'seed-shirt-fursac-1'), items, seed.rules);
+  assert.ok(!c.neverWith.some((i) => i.id === NAVY));
 });

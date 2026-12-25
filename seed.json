@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "seedVersion": 2,
+  "seedVersion": 3,
   "items": [
     {
       "id": "seed-pants-gray",
@@ -249,6 +249,46 @@
       "warmth": 0,
       "status": "owned",
       "since": 2
+    },
+    {
+      "id": "seed-shirt-fursac-1",
+      "name": "Fursac light blue dress shirt (1)",
+      "category": "shirt",
+      "color": "light-blue",
+      "tags": [
+        "dress-shirt"
+      ],
+      "formality": 3,
+      "warmth": 0,
+      "status": "owned",
+      "since": 3
+    },
+    {
+      "id": "seed-shirt-fursac-2",
+      "name": "Fursac light blue dress shirt (2)",
+      "category": "shirt",
+      "color": "light-blue",
+      "tags": [
+        "dress-shirt"
+      ],
+      "formality": 3,
+      "warmth": 0,
+      "status": "owned",
+      "since": 3
+    },
+    {
+      "id": "seed-sweater-camel",
+      "name": "Camel crewneck sweater",
+      "category": "sweater",
+      "color": "camel",
+      "tags": [
+        "fine-knit",
+        "crewneck"
+      ],
+      "formality": 2,
+      "warmth": 2,
+      "status": "wishlist",
+      "since": 3
     }
   ],
   "rules": [
@@ -345,8 +385,15 @@
         "category": "pants",
         "color": "navy"
       },
-      "text": "No light-blue shirt with navy pants.",
-      "why": "Reads monotone."
+      "text": "A light-blue shirt goes with navy pants only under a vest or sweater.",
+      "why": "Light blue straight against navy gets monotone; a layer breaks it up.",
+      "since": 3,
+      "unless": {
+        "category": [
+          "vest",
+          "sweater"
+        ]
+      }
     },
     {
       "id": "R6",
@@ -456,7 +503,8 @@
                 "white",
                 "pink",
                 "lilac",
-                "navy"
+                "navy",
+                "light-blue"
               ]
             },
             {
@@ -465,9 +513,9 @@
           ]
         }
       ],
-      "text": "Gray pants with a white, pink, lilac, navy or Winchester shirt.",
+      "text": "Gray pants with a white, pink, lilac, navy or light-blue shirt.",
       "why": "Gray trousers and a crisp shirt: the core outfit.",
-      "since": 2
+      "since": 3
     },
     {
       "id": "S2",
@@ -602,6 +650,48 @@
       ],
       "text": "Lilac shirt under the olive sweater.",
       "why": "Lilac and olive is a lovely combination."
+    },
+    {
+      "id": "S10",
+      "type": "soft",
+      "weight": 2,
+      "enabled": true,
+      "since": 3,
+      "all": [
+        {
+          "category": "shirt",
+          "color": "light-blue"
+        },
+        {
+          "category": "pants",
+          "color": "gray"
+        },
+        {
+          "category": "blazer",
+          "color": "navy"
+        }
+      ],
+      "text": "Light-blue shirt, gray pants and the navy blazer.",
+      "why": "Light blue, navy and gray: the classic."
+    },
+    {
+      "id": "S11",
+      "type": "soft",
+      "weight": 2,
+      "enabled": true,
+      "since": 3,
+      "all": [
+        {
+          "category": "shirt",
+          "color": "light-blue"
+        },
+        {
+          "category": "sweater",
+          "color": "camel"
+        }
+      ],
+      "text": "Light-blue shirt under a camel sweater.",
+      "why": "Camel and light blue look great together."
     }
   ],
   "bands": [

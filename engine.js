@@ -9,7 +9,8 @@
  *   Hard rules remove a combination:
  *     clash      an item matching `a` and another matching `b` can't be worn
  *                together (optionally only when they share a color, with an
- *                `except` pair that is allowed anyway)
+ *                `except` pair that is allowed anyway, or `unless` the outfit
+ *                also holds a piece matching `unless`)
  *     never      an item matching `item` is never used
  *     layering   an outfit with an item matching `when` needs one matching
  *                `needs`; its `note` is shown on the card
@@ -46,8 +47,8 @@
   // Bump on every release, together with package.json, the CACHE name in sw.js
   // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
   // what makes phones download the new files.
-  const VERSION = '1.6.0';
-  const RELEASED = '2026-12-20';
+  const VERSION = '1.7.0';
+  const RELEASED = '2026-12-25';
 
   const RECENCY_MAX = 7;
   const RAIN_THRESHOLD = 50;
@@ -103,6 +104,8 @@
   // ---------- hard rules ----------
 
   function clashes(rule, items, ctx) {
+    // `unless`: the pairing is fine when the outfit also holds a matching piece.
+    if (rule.unless && items.some((i) => matches(i, rule.unless, ctx))) return false;
     for (const a of items) {
       if (!matches(a, rule.a, ctx)) continue;
       for (const b of items) {
@@ -484,7 +487,8 @@
     if (never) return { never: never.text, worksWith: [], neverWith: [] };
     const socksRule = hard.find((r) => r.kind === 'accessory' && r.slot === 'socks');
     const pants = owned.filter((i) => i.category === 'pants');
-    const clash = (other) => hard.some((r) => r.kind === 'clash' && clashes(r, [item, other], ctx));
+    // A clash with `unless` is allowed with the right layer, so it isn't a "never".
+    const clash = (other) => hard.some((r) => r.kind === 'clash' && !r.unless && clashes(r, [item, other], ctx));
     let partners;
     if (item.category === 'pants') partners = owned.filter((i) => i.category === 'shirt' || LAYERS.includes(i.category));
     else partners = pants;
