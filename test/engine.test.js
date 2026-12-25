@@ -32,6 +32,11 @@ function pick(pantsId, feelsLike, opts = {}) {
 const ids = (o) => o.pieces.map((p) => p.id);
 const layerIds = (o) => o.layers.map((l) => l.id);
 const GRAY = 'seed-pants-gray';
+// The spec's meeting-day rules, retired from the seed on Dec 25 (no meeting-day
+// distinction). The engine still supports flag-gated rules, so the spec's
+// tests for them keep running against these definitions.
+const MEETING = [{"id": "S4", "type": "soft", "weight": 3, "enabled": true, "flags": {"meetingDay": true}, "each": {"formality": 3}, "text": "Meeting day: favor dressy pieces (formality 3).", "why": "Dressed up for the meeting."}, {"id": "S5", "type": "soft", "weight": -2, "enabled": true, "flags": {"meetingDay": true}, "each": {"tag": "quilted-vest"}, "text": "Meeting day: avoid quilted vests.", "why": "A quilted vest is too casual for a meeting."}];
+const WITH_MEETING = seed.rules.concat(MEETING);
 const NAVY = 'seed-pants-navy';
 
 test('1. gray pants at 50°F: white or pink shirt, blazer or gray tailored vest, never both', () => {
@@ -66,7 +71,7 @@ test('3. navy pants at 80°F: no layer, no outerwear, pink shirt', () => {
 });
 
 test('4. gray pants, 65°F, meeting day, Winchester owned: Winchester with blazer or tailored vest', () => {
-  const r = pick(GRAY, 65, { own: ['seed-shirt-winchester'], flags: { meetingDay: true } });
+  const r = pick(GRAY, 65, { own: ['seed-shirt-winchester'], flags: { meetingDay: true }, rules: WITH_MEETING });
   assert.equal(r.best.shirt.id, 'seed-shirt-winchester');
   assert.equal(r.best.layers.length, 1);
   assert.ok(['seed-blazer-navy', 'seed-vest-gray-tailored'].includes(r.best.layers[0].id));
@@ -195,7 +200,7 @@ test('freezing needs two layers', () => {
 });
 
 test('meeting day avoids the quilted vest', () => {
-  const r = pick(GRAY, 50, { flags: { meetingDay: true } });
+  const r = pick(GRAY, 50, { flags: { meetingDay: true }, rules: WITH_MEETING });
   assert.ok(!layerIds(r.best).includes('seed-vest-black-quilted'));
 });
 
@@ -489,9 +494,16 @@ test('v4: Fursac shirts are smart casual, patched in place on saved closets', ()
   assert.equal(f1.formality, 2);
   assert.equal(f1.wearCount, 4, 'everything else stays');
   assert.equal(up.items.length, v3.items.length);
-  // No meeting-day pull: they don't fire S4.
-  const r = pick(GRAY, 50, { items: ALL(), flags: { meetingDay: true } });
-  for (const o of r.all.filter((x) => /fursac/.test(x.shirt.id))) {
-    assert.ok(!(o.fired.find((f) => f.id === 'S4') || { points: 0 }).points || o.layers.some((l) => l.formality === 3));
-  }
+});
+
+test('v5: meeting-day rules are retired, from the seed and from saved closets', () => {
+  assert.ok(!seed.rules.some((r) => r.id === 'S4' || r.id === 'S5'));
+  const v4 = E.normalize({ items: seed.items, rules: WITH_MEETING, bands: seed.bands }).closet;
+  const up = E.upgrade(v4, seed, 4);
+  assert.ok(!up.rules.some((r) => r.id === 'S4' || r.id === 'S5'));
+  assert.equal(up.rules.length, seed.rules.length);
+  // A flag nobody sets anymore changes nothing.
+  const a = pick(GRAY, 50, { items: ALL(), flags: { meetingDay: true } });
+  const b = pick(GRAY, 50, { items: ALL() });
+  assert.deepEqual(ids(a.best), ids(b.best));
 });

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "seedVersion": 4,
+  "seedVersion": 5,
   "patches": [
     {
       "since": 4,
@@ -15,6 +15,16 @@
       "set": {
         "formality": 2
       }
+    }
+  ],
+  "retired": [
+    {
+      "since": 5,
+      "ids": [
+        "S4",
+        "S5"
+      ],
+      "why": "No meeting-day distinction: every office day is treated the same."
     }
   ],
   "items": [
@@ -573,34 +583,6 @@
       "sameColor": true,
       "text": "Tailored vest with matching tailored pants.",
       "why": "Matching waistcoat and trousers: the Beckham look."
-    },
-    {
-      "id": "S4",
-      "type": "soft",
-      "weight": 3,
-      "enabled": true,
-      "flags": {
-        "meetingDay": true
-      },
-      "each": {
-        "formality": 3
-      },
-      "text": "Meeting day: favor dressy pieces (formality 3).",
-      "why": "Dressed up for the meeting."
-    },
-    {
-      "id": "S5",
-      "type": "soft",
-      "weight": -2,
-      "enabled": true,
-      "flags": {
-        "meetingDay": true
-      },
-      "each": {
-        "tag": "quilted-vest"
-      },
-      "text": "Meeting day: avoid quilted vests.",
-      "why": "A quilted vest is too casual for a meeting."
     },
     {
       "id": "S6",

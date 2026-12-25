@@ -20,7 +20,7 @@
  *     all        once, when the outfit holds an item for every matcher
  *     each       once per item that matches
  *     recency    once per day since the matching item was last worn
- *   gated by `flags` (meetingDay, lunchWalk) and `below` (feels-like °F).
+ *   gated by `flags` (lunchWalk) and `below` (feels-like °F).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -47,7 +47,7 @@
   // Bump on every release, together with package.json, the CACHE name in sw.js
   // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
   // what makes phones download the new files.
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   const RELEASED = '2026-12-25';
 
   const RECENCY_MAX = 7;
@@ -328,7 +328,7 @@
   /*
    * pickOutfits(pants, weather, flags, closet, rules, wornLog, options) → { best, alternate, all, band }
    *   weather: { feelsLike (°F), rainChance (%), date (YYYY-MM-DD) }
-   *   flags:   { meetingDay, lunchWalk }
+   *   flags:   { lunchWalk } (any flag a soft rule's `flags` names works)
    *   options: { bands, rainThreshold, today, previousDay }
    *   previousDay is the day before this one that counts as "yesterday" for
    *   repeats (the last office day); it defaults to the calendar day before.
@@ -562,8 +562,9 @@
 
   // Brings saved data up to the current seed: adds seed items and rules newer
   // than `fromVersion`, updates changed seed rules while keeping your on/off
-  // switch and weight, and applies `patches` (field changes to seed items you
-  // still have). Pieces you deleted from an older seed stay gone.
+  // switch and weight, applies `patches` (field changes to seed items you
+  // still have) and drops `retired` seed rules. Pieces you deleted from an
+  // older seed stay gone.
   function upgrade(closet, seed, fromVersion) {
     const from = Number.isInteger(fromVersion) ? fromVersion : 1;
     const items = closet.items.slice();
@@ -587,7 +588,9 @@
       if (c.type === 'soft' && rules[at].type === 'soft') c.weight = rules[at].weight;
       rules[at] = c;
     });
-    return Object.assign({}, closet, { items, rules });
+    const gone = new Set();
+    (seed.retired || []).filter((x) => (x.since || 1) > from).forEach((x) => x.ids.forEach((id) => gone.add(id)));
+    return Object.assign({}, closet, { items, rules: rules.filter((r) => !gone.has(r.id)) });
   }
 
   // Returns { closet: { items, rules, bands, wornLog }, dropped }.

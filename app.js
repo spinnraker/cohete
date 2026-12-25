@@ -263,7 +263,7 @@
   function dayFlags(date) {
     if (!state.days) state.days = {};
     Object.keys(state.days).forEach((k) => { if (k < today()) delete state.days[k]; });
-    if (!state.days[date]) state.days[date] = { meetingDay: false, lunchWalk: true };
+    if (!state.days[date]) state.days[date] = { lunchWalk: true };
     return state.days[date];
   }
 
@@ -552,7 +552,6 @@
           ${thumb(p, 'lg')}<span>${esc(p.name)}</span></button>`).join('')}</div>`;
 
     const toggles = `<div class="toggles">
-      ${toggle('meeting', flags.meetingDay, 'Meeting day')}
       ${toggle('walk', flags.lunchWalk, 'Lunch walk')}
     </div>`;
 
@@ -1056,12 +1055,6 @@
       case 'pants':
         pantsChoice[targetDate()] = id;
         state.lastPants = id;
-        shown = 'best';
-        save();
-        render();
-        break;
-      case 'meeting':
-        dayFlags(targetDate()).meetingDay = !dayFlags(targetDate()).meetingDay;
         shown = 'best';
         save();
         render();
