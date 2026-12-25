@@ -1,6 +1,22 @@
 {
   "version": 1,
-  "seedVersion": 3,
+  "seedVersion": 4,
+  "patches": [
+    {
+      "since": 4,
+      "id": "seed-shirt-fursac-1",
+      "set": {
+        "formality": 2
+      }
+    },
+    {
+      "since": 4,
+      "id": "seed-shirt-fursac-2",
+      "set": {
+        "formality": 2
+      }
+    }
+  ],
   "items": [
     {
       "id": "seed-pants-gray",
@@ -258,7 +274,7 @@
       "tags": [
         "dress-shirt"
       ],
-      "formality": 3,
+      "formality": 2,
       "warmth": 0,
       "status": "owned",
       "since": 3
@@ -271,7 +287,7 @@
       "tags": [
         "dress-shirt"
       ],
-      "formality": 3,
+      "formality": 2,
       "warmth": 0,
       "status": "owned",
       "since": 3

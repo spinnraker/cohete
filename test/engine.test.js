@@ -480,3 +480,18 @@ test('closet preview: light blue isn’t listed as never with navy pants (a laye
   const c = E.compatibility(items.find((i) => i.id === 'seed-shirt-fursac-1'), items, seed.rules);
   assert.ok(!c.neverWith.some((i) => i.id === NAVY));
 });
+
+test('v4: Fursac shirts are smart casual, patched in place on saved closets', () => {
+  for (const id of ['seed-shirt-fursac-1', 'seed-shirt-fursac-2']) assert.equal(seed.items.find((i) => i.id === id).formality, 2);
+  const v3 = E.normalize({ items: seed.items.map((i) => (/fursac/.test(i.id) ? Object.assign({}, i, { formality: 3, wearCount: 4 }) : i)), rules: seed.rules, bands: seed.bands }).closet;
+  const up = E.upgrade(v3, seed, 3);
+  const f1 = up.items.find((i) => i.id === 'seed-shirt-fursac-1');
+  assert.equal(f1.formality, 2);
+  assert.equal(f1.wearCount, 4, 'everything else stays');
+  assert.equal(up.items.length, v3.items.length);
+  // No meeting-day pull: they don't fire S4.
+  const r = pick(GRAY, 50, { items: ALL(), flags: { meetingDay: true } });
+  for (const o of r.all.filter((x) => /fursac/.test(x.shirt.id))) {
+    assert.ok(!(o.fired.find((f) => f.id === 'S4') || { points: 0 }).points || o.layers.some((l) => l.formality === 3));
+  }
+});

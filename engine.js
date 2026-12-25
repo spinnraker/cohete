@@ -47,7 +47,7 @@
   // Bump on every release, together with package.json, the CACHE name in sw.js
   // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
   // what makes phones download the new files.
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   const RELEASED = '2026-12-25';
 
   const RECENCY_MAX = 7;
@@ -561,8 +561,9 @@
   }
 
   // Brings saved data up to the current seed: adds seed items and rules newer
-  // than `fromVersion`, and updates changed seed rules while keeping your
-  // on/off switch and weight. Pieces you deleted from an older seed stay gone.
+  // than `fromVersion`, updates changed seed rules while keeping your on/off
+  // switch and weight, and applies `patches` (field changes to seed items you
+  // still have). Pieces you deleted from an older seed stay gone.
   function upgrade(closet, seed, fromVersion) {
     const from = Number.isInteger(fromVersion) ? fromVersion : 1;
     const items = closet.items.slice();
@@ -570,6 +571,12 @@
     (seed.items || []).filter((i) => (i.since || 1) > from && !items.some((x) => x.id === i.id)).forEach((raw) => {
       const c = cleanItem(raw);
       if (c) items.push(c);
+    });
+    (seed.patches || []).filter((p) => (p.since || 1) > from).forEach((p) => {
+      const at = items.findIndex((x) => x.id === p.id);
+      if (at === -1) return;
+      const c = cleanItem(Object.assign({}, items[at], p.set));
+      if (c) items[at] = Object.assign(c, { id: items[at].id });
     });
     (seed.rules || []).filter((r) => (r.since || 1) > from).forEach((raw) => {
       const c = cleanRule(raw);

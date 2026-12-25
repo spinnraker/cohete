@@ -4,7 +4,8 @@ Your version is at the bottom of Settings.
 
 | Version | Date | What changed |
 |---|---|---|
-| **1.7.0** | Dec 25, 2026 | Two light blue Fursac dress shirts in your closet, and a camel crewneck on your wishlist. Light blue now goes with navy pants when a vest or sweater is on top (never bare). Bonuses for light blue + gray pants + the navy blazer, and light blue under a camel sweater. |
+| **1.8.0** | Dec 25, 2026 | The Fursac shirts are smart casual, not dressy: they rotate like your other shirts with no extra pull on meeting days. |
+| 1.7.0 | Dec 25, 2026 | Two light blue Fursac dress shirts in your closet, and a camel crewneck on your wishlist. Light blue now goes with navy pants when a vest or sweater is on top (never bare). Bonuses for light blue + gray pants + the navy blazer, and light blue under a camel sweater. |
 | 1.6.0 | Dec 21, 2026 | New shirts in your closet: white with light blue polka dots, fine white pinstripe, lilac stripe and navy button-down, plus a lilac color. New rules: one pattern per outfit, and a shirt never shares the pants’ or blazer’s color (no navy shirt with navy pants or the navy blazer). Lilac counts like pink (with gray or navy pants) and gets a bonus with the olive sweater. Your closet is upgraded in place; your rule settings stay. |
 | 1.5.0 | Dec 20, 2026 | Socks and belt are part of the plan: each gets its own row on the outfit card. When the closet doesn’t have the socks or belt the outfit needs, the row shows them (“Navy socks”) with I have these, which adds them in one tap and keeps your plan. |
 | 1.4.0 | Dec 20, 2026 | Office days (Tuesday to Thursday, set in Settings): Today plans your next office day in the evening and on days you’re not in, so Thursday evening plans Tuesday. Repeats are judged against your last office day, the forecast covers 7 days, and the evening reminder fires the night before each office day. |
