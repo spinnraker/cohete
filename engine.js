@@ -20,7 +20,7 @@
  *     all        once, when the outfit holds an item for every matcher
  *     each       once per item that matches
  *     recency    once per day since the matching item was last worn
- *   gated by `flags` (lunchWalk) and `below` (feels-like °F).
+ *   gated by `flags` (day flags, none used today) and `below` (feels-like °F).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -47,7 +47,7 @@
   // Bump on every release, together with package.json, the CACHE name in sw.js
   // and a line in CHANGELOG.md (a test checks they agree). A new cache name is
   // what makes phones download the new files.
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
   const RELEASED = '2026-12-25';
 
   const RECENCY_MAX = 7;
@@ -328,7 +328,7 @@
   /*
    * pickOutfits(pants, weather, flags, closet, rules, wornLog, options) → { best, alternate, all, band }
    *   weather: { feelsLike (°F), rainChance (%), date (YYYY-MM-DD) }
-   *   flags:   { lunchWalk } (any flag a soft rule's `flags` names works)
+   *   flags:   optional day flags; a soft rule's `flags` can require them
    *   options: { bands, rainThreshold, today, previousDay }
    *   previousDay is the day before this one that counts as "yesterday" for
    *   repeats (the last office day); it defaults to the calendar day before.

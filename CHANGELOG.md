@@ -4,7 +4,8 @@ Your version is at the bottom of Settings.
 
 | Version | Date | What changed |
 |---|---|---|
-| **1.9.0** | Dec 25, 2026 | No more Meeting day: the toggle and its two rules (favor dressy pieces, avoid quilted vests) are gone, so every office day is treated the same. Lunch walk stays. |
+| **1.10.0** | Dec 25, 2026 | Lunch walk is assumed every day: the toggle is gone, and below 55°F a vest is always favored over the blazer. |
+| 1.9.0 | Dec 25, 2026 | No more Meeting day: the toggle and its two rules (favor dressy pieces, avoid quilted vests) are gone, so every office day is treated the same. Lunch walk stays. |
 | 1.8.0 | Dec 25, 2026 | The Fursac shirts are smart casual, not dressy: they rotate like your other shirts with no extra pull on meeting days. |
 | 1.7.0 | Dec 25, 2026 | Two light blue Fursac dress shirts in your closet, and a camel crewneck on your wishlist. Light blue now goes with navy pants when a vest or sweater is on top (never bare). Bonuses for light blue + gray pants + the navy blazer, and light blue under a camel sweater. |
 | 1.6.0 | Dec 21, 2026 | New shirts in your closet: white with light blue polka dots, fine white pinstripe, lilac stripe and navy button-down, plus a lilac color. New rules: one pattern per outfit, and a shirt never shares the pants’ or blazer’s color (no navy shirt with navy pants or the navy blazer). Lilac counts like pink (with gray or navy pants) and gets a bonus with the olive sweater. Your closet is upgraded in place; your rule settings stay. |

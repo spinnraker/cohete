@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "seedVersion": 5,
+  "seedVersion": 6,
   "patches": [
     {
       "since": 4,
@@ -589,17 +589,15 @@
       "type": "soft",
       "weight": 2,
       "enabled": true,
-      "flags": {
-        "lunchWalk": true
-      },
       "below": 55,
       "all": [
         {
           "category": "vest"
         }
       ],
-      "text": "Lunch walk below 55°F: a vest instead of a blazer.",
-      "why": "A vest keeps your core warm and your arms free for the lunch walk."
+      "text": "Below 55°F: a vest instead of a blazer.",
+      "why": "A vest keeps your core warm and your arms free for the lunch walk.",
+      "since": 6
     },
     {
       "id": "S7",

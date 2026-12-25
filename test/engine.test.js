@@ -204,11 +204,20 @@ test('meeting day avoids the quilted vest', () => {
   assert.ok(!layerIds(r.best).includes('seed-vest-black-quilted'));
 });
 
-test('lunch walk below 55°F prefers a vest; off, the vest bonus is gone', () => {
-  const on = pick(NAVY, 50, { flags: { lunchWalk: true } });
-  assert.ok(on.best.fired.some((f) => f.id === 'S6'));
-  const off = pick(NAVY, 50, { flags: { lunchWalk: false } });
-  assert.ok(!off.best.fired.some((f) => f.id === 'S6'));
+// Changed Dec 25: a lunch walk always happens, so S6 has no flag.
+test('below 55°F a vest is favored every day (lunch walk assumed)', () => {
+  for (const flags of [{}, { lunchWalk: false }]) {
+    assert.ok(pick(NAVY, 50, { flags }).best.fired.some((f) => f.id === 'S6'));
+  }
+  assert.ok(!pick(NAVY, 60).best.fired.some((f) => f.id === 'S6'));
+});
+
+test('v6: upgrade drops the lunch-walk flag from S6, keeping your weight', () => {
+  const old = seed.rules.map((r) => (r.id === 'S6' ? Object.assign({}, r, { flags: { lunchWalk: true }, weight: 3 }) : r));
+  const up = E.upgrade(E.normalize({ items: seed.items, rules: old, bands: seed.bands }).closet, seed, 5);
+  const s6 = up.rules.find((r) => r.id === 'S6');
+  assert.equal(s6.flags, undefined);
+  assert.equal(s6.weight, 3);
 });
 
 test('alternate differs in shirt or layer', () => {

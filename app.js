@@ -263,7 +263,7 @@
   function dayFlags(date) {
     if (!state.days) state.days = {};
     Object.keys(state.days).forEach((k) => { if (k < today()) delete state.days[k]; });
-    if (!state.days[date]) state.days[date] = { lunchWalk: true };
+    if (!state.days[date]) state.days[date] = {};
     return state.days[date];
   }
 
@@ -540,7 +540,6 @@
         <button class="btn" data-action="new" data-category="pants">Add pants</button></div>`;
     }
     const pants = currentPants(date);
-    const flags = dayFlags(date);
     const result = compute(pants, date);
     const { o, label, planned, outdated } = shownOutfit(result, date, pants);
     const isWorn = !!planned;
@@ -551,9 +550,6 @@
         `<button class="pant" role="radio" aria-checked="${p.id === pants.id}" data-action="pants" data-id="${esc(p.id)}">
           ${thumb(p, 'lg')}<span>${esc(p.name)}</span></button>`).join('')}</div>`;
 
-    const toggles = `<div class="toggles">
-      ${toggle('walk', flags.lunchWalk, 'Lunch walk')}
-    </div>`;
 
     const pill = isWorn ? (isToday ? 'Worn today' : 'Planned') : '';
     const actions = outdated
@@ -563,7 +559,7 @@
           ${result.alternate ? `<button class="link" data-action="alternate">${shown === 'best' ? 'Show alternate' : 'Show best'}</button>` : '<span></span>'}
           ${isWorn ? `<button class="link" data-action="unplan">${isToday ? 'Undo' : 'Clear plan'}</button>` : o.shirt ? '<button class="link" data-action="swap">Swap one piece</button>' : ''}
         </div>`;
-    return `${head}${weatherStrip(date)}${picker}${toggles}${outfitCard(o, label, pill)}
+    return `${head}${weatherStrip(date)}${picker}${outfitCard(o, label, pill)}
       <div class="actions">${actions}</div>`;
   }
 
@@ -1059,12 +1055,6 @@
         save();
         render();
         break;
-      case 'walk':
-        dayFlags(targetDate()).lunchWalk = !dayFlags(targetDate()).lunchWalk;
-        shown = 'best';
-        save();
-        render();
-        break;
       case 'manual-temp':
         state.manualTemp = Math.max(-20, Math.min(110, state.manualTemp + delta));
         shown = 'best';
@@ -1379,7 +1369,7 @@
     if (ev.key === 'Escape' && sheet && sheet.type !== 'setup') closeSheet();
   });
 
-  // A new day resets the toggles and the shown outfit; an hour-old forecast is refreshed.
+  // A new day resets the shown outfit; an hour-old forecast is refreshed.
   function checkDay() {
     const t = today();
     if (t !== lastToday) {

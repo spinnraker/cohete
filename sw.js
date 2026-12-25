@@ -1,5 +1,5 @@
 // Offline support: serve the app shell from cache, refresh it in the background.
-const CACHE = 'cohete-1.9.0'; // keep in step with VERSION in engine.js
+const CACHE = 'cohete-1.10.0'; // keep in step with VERSION in engine.js
 const FILES = [
   './',
   'index.html',
